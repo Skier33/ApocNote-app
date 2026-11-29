@@ -1,0 +1,17 @@
+# 后端局部忽略（与根 .gitignore 冗余亦无妨，方便单独把 backend/ 迁成独立仓库）
+.env
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+uploads/
+tmp/
+logs/
+*.log

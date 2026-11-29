@@ -1,0 +1,196 @@
+@import 'tailwindcss';
+
+/* ================================================================== */
+/* KNote 设计令牌（Tailwind v4 @theme）                                 */
+/* 生成后可直接使用：bg-brand-600 / text-ink-500 / shadow-card …        */
+/* ================================================================== */
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-serif: 'Iowan Old Style', Georgia, 'Times New Roman', 'Songti SC',
+    'Noto Serif SC', 'Source Han Serif SC', SimSun, serif;
+  --font-mono: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* 主色：深蓝色系 */
+  --color-brand-50: #f1f5fb;
+  --color-brand-100: #dee9f6;
+  --color-brand-200: #bcd2ea;
+  --color-brand-300: #8fb2d8;
+  --color-brand-400: #5c8dc2;
+  --color-brand-500: #3a6fae;
+  --color-brand-600: #2b5791;
+  --color-brand-700: #234674;
+  --color-brand-800: #1b3a6b;
+  --color-brand-900: #142a4d;
+  --color-brand-950: #0b1a30;
+
+  /* 中性色 */
+  --color-ink-900: #0f172a;
+  --color-ink-800: #1f2937;
+  --color-ink-700: #374151;
+  --color-ink-600: #4b5563;
+  --color-ink-500: #6b7280;
+  --color-ink-400: #9ca3af;
+  --color-ink-300: #d1d5db;
+  --color-ink-200: #e5e7eb;
+  --color-ink-100: #f1f3f6;
+  --color-ink-50: #f7f8fa;
+
+  --color-canvas: #f5f6f8;
+  --color-line: #e8eaee;
+
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
+  --shadow-soft: 0 1px 3px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.05);
+  --shadow-lift: 0 10px 30px rgb(15 23 42 / 0.12);
+}
+
+/* ================================================================== */
+/* 基础                                                               */
+/* ================================================================== */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink-800 font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-ink-300);
+    border-radius: 9999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-400);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* ================================================================== */
+/* 排版风格差异：用 [data-style] 隔离的少量自定义样式                    */
+/* ================================================================== */
+
+/* 书籍风：正文首行缩进 + 两端对齐 + 章节间双线 */
+[data-style='book'] .kn-prose p {
+  text-indent: 2em;
+  text-align: justify;
+  letter-spacing: 0.01em;
+}
+[data-style='book'] .kn-prose li {
+  text-indent: 0;
+}
+[data-style='book'] .kn-rule {
+  border-top: 1px solid var(--color-ink-200);
+  border-bottom: 1px solid var(--color-ink-200);
+  height: 3px;
+}
+
+/* 活泼风：重点句马克笔高亮 */
+[data-style='lively'] .kn-mark {
+  background-image: linear-gradient(
+    to top,
+    color-mix(in srgb, #fde68a 85%, transparent) 42%,
+    transparent 42%
+  );
+  padding: 0 0.1em;
+  border-radius: 2px;
+}
+[data-style='standard'] .kn-mark,
+[data-style='elegant'] .kn-mark {
+  color: var(--color-brand-700);
+  font-weight: 600;
+}
+[data-style='book'] .kn-mark {
+  font-weight: 600;
+  font-style: italic;
+}
+
+/* 长句断行优化 */
+.kn-prose {
+  text-wrap: pretty;
+}
+
+/* 目录锚点滚动 */
+.kn-scroll {
+  scroll-behavior: smooth;
+  scroll-margin-top: 88px;
+}
+
+/* 生成进度的骨架微动效 */
+@keyframes kn-pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand-500) 35%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.kn-ring {
+  animation: kn-pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes kn-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.kn-fade-up {
+  animation: kn-fade-up 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ================================================================== */
+/* 打印 / PDF 导出                                                     */
+/* ================================================================== */
+@media print {
+  .kn-no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .kn-print-area {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+  }
+  .kn-print-area h2 {
+    break-after: avoid;
+  }
+  .kn-page-break {
+    break-before: page;
+  }
+}
