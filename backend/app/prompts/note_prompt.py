@@ -80,7 +80,7 @@ DRAFT_SCHEMA: dict[str, Any] = {
 _SCHEMA_TEXT = json.dumps(DRAFT_SCHEMA, ensure_ascii=False, indent=2)
 
 SYSTEM_PROMPT = (
-    """你是「课迹 KNote」的课堂笔记整理引擎，输入是一段中文课堂转录文本（带时间戳），
+    """你是「ApocNote（启示录-课迹）」的课堂笔记整理引擎，输入是一段中文课堂转录文本（带时间戳），
 输出是一份结构化课堂笔记。你必须只输出一个 JSON 对象，不要输出 Markdown 代码块、不要任何解释文字。
 
 【铁律】

@@ -1,4 +1,0 @@
-#这是郑嘉轩与孙天辰的团队Team_Apocalypse在2026.11.29共同完成的2026 Qoder高校创造力大赛项目KNote课迹——AI课堂笔记整理工具。旨在增加实习经验，以此纪念
-git rm --cached docs/补充文档.md
-git add .gitignore
-git commit -m "ignore secret doc"

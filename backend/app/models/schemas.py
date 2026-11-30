@@ -70,6 +70,7 @@ JobStatus = Literal[
     "success",
     "error",
     "uploaded",
+    "extracting_audio",
     "uploading_to_oss",
     "submitting_asr",
     "transcribing",

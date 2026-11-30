@@ -110,7 +110,7 @@ def test_qwen_request_is_openai_compatible(client: TestClient, stub: Any, genera
 
 
 def test_job_status_after_success(client: TestClient, generated_note: dict[str, Any], stub: Any) -> None:
-    job_id = client.post("/api/v1/notes/generate", json=GENERATE_BODY).headers["X-KNote-Job-Id"]
+    job_id = client.post("/api/v1/notes/generate", json=GENERATE_BODY).headers["X-ApocNote-Job-Id"]
     job = client.get(f"/api/v1/jobs/{job_id}").json()
     assert job["jobId"] == job_id
     assert job["status"] == "success"

@@ -54,7 +54,6 @@ htmlcov/
 *.sqlite3
 backend/data/
 
-#这里是vvvvoyager
 # 上传 / 临时文件 / 导出
 backend/uploads/
 backend/tmp/

@@ -13,7 +13,7 @@ import { usingMockApi } from './aiService'
  * hooks 与页面不感知存储方式。
  */
 
-const NS = 'knote.v1'
+const NS = 'apocnote.v1'
 
 export const STORAGE_KEYS = {
   notes: `${NS}.notes`,
@@ -46,7 +46,7 @@ function write<T>(key: string, value: T): void {
     localStorage.setItem(key, JSON.stringify(value))
   } catch (err) {
     // 隐私模式 / 超配额时不阻塞 UI
-    console.warn('[KNote] 本地存储写入失败', err)
+    console.warn('[ApocNote] 本地存储写入失败', err)
   }
 }
 

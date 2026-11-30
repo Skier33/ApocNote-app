@@ -226,7 +226,7 @@ def test_switch_to_deepseek_without_its_key_fails_even_if_qwen_key_exists(make_c
         assert "DEEPSEEK_API_KEY" in error["message"]
         assert stub.calls == [], "没配置就一个请求都不能发"
         assert_nothing_saved(client)
-        job = client.get(f"/api/v1/jobs/{response.headers['X-KNote-Job-Id']}").json()
+        job = client.get(f"/api/v1/jobs/{response.headers['X-ApocNote-Job-Id']}").json()
         assert job["status"] == "error"
         assert "DEEPSEEK_API_KEY" in job["error"]
     finally:
@@ -281,7 +281,7 @@ def test_deepseek_generate_success_request_shape_and_sqlite(make_client, stub) -
 
         # ---- 响应与日志不泄露密钥
         assert DEEPSEEK_KEY not in response.text
-        job = client.get(f"/api/v1/jobs/{response.headers['X-KNote-Job-Id']}").json()
+        job = client.get(f"/api/v1/jobs/{response.headers['X-ApocNote-Job-Id']}").json()
         assert job["status"] == "success"
         assert any("DeepSeek" in line and "deepseek-flash" in line for line in job["logs"])
 

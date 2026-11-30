@@ -1,6 +1,6 @@
 """NO_PROXY / 代理环境兼容。
 
-覆盖 KNote 自己的代理解析与客户端装配：
+覆盖 ApocNote 自己的代理解析与客户端装配：
 - NO_PROXY 支持逗号 / 空格 / IPv6 方括号写法，公网请求不会被错误直连；
 - 回环地址始终直连；
 - QwenClient 显式 trust_env=False，自己决定是否挂代理；
@@ -127,12 +127,12 @@ def test_describe_proxy_never_leaks_proxy_credentials_or_keys() -> None:
 # ------------------------------------------------------------------ 真实客户端
 
 
-def test_bracketed_ipv6_no_proxy_does_not_break_knote_client(
+def test_bracketed_ipv6_no_proxy_does_not_break_apocnote_client(
     monkeypatch: pytest.MonkeyPatch, settings_factory
 ) -> None:
-    """NO_PROXY 里出现 [::1] 时，KNote 自己解析并建客户端，不把解析权交给 httpx。
+    """NO_PROXY 里出现 [::1] 时，ApocNote 自己解析并建客户端，不把解析权交给 httpx。
 
-    这是 KNote 的行为契约：客户端一定能建出来，且没有代理时保持直连。
+    这是 ApocNote 的行为契约：客户端一定能建出来，且没有代理时保持直连。
     """
     clear_proxy_env(monkeypatch)
     monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,[::1]")

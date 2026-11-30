@@ -60,16 +60,21 @@ export const stageDurations: Record<GenerationStage['id'], number> = {
 }
 
 /**
- * 第四阶段真实模式只接受这 6 种音频；服务端会再次校验。
- * Mock 模式额外允许视频，保持第一阶段的演示体验不变。
+ * 真实模式音频：只收这 6 种；服务端会再次校验。
+ * Mock 模式音频入口保持音频范围，视频走单独的「课堂视频」入口。
  */
 export const AUDIO_EXT = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']
 
-export const ACCEPTED_EXT = [...AUDIO_EXT, '.mp4', '.mov', '.m4v', '.webm']
+/** 真实模式视频：只提取音轨，不做画面理解 */
+export const VIDEO_EXT = ['.mp4', '.mov', '.m4v', '.webm']
+
+export const ACCEPTED_EXT = [...AUDIO_EXT, ...VIDEO_EXT]
 
 export const ACCEPT_ATTR = ACCEPTED_EXT.join(',')
 
 export const AUDIO_ACCEPT_ATTR = AUDIO_EXT.join(',')
+
+export const VIDEO_ACCEPT_ATTR = VIDEO_EXT.join(',')
 
 /** Mock 模式的本地演示上限 */
 export const MAX_FILE_MB = 512
@@ -78,3 +83,8 @@ export const MAX_FILE_MB = 512
 export const MAX_AUDIO_FILE_MB = 2048
 
 export const MAX_AUDIO_SECONDS = 12 * 60 * 60
+
+/** 视频入口上限：1 GB / 4 小时（提取后的音频仍需满足 Paraformer 限制） */
+export const MAX_VIDEO_FILE_MB = 1024
+
+export const MAX_VIDEO_SECONDS = 4 * 60 * 60

@@ -1,4 +1,4 @@
-import type { KNoteAIService } from '../types'
+import type { ApocNoteAIService } from '../types'
 import { apiBase, httpAiService } from './httpAiService'
 import { mockAiService } from './mockAiService'
 
@@ -18,4 +18,4 @@ export function resolveMockMode(): boolean {
 
 export const usingMockApi = resolveMockMode()
 
-export const aiService: KNoteAIService = usingMockApi ? mockAiService : httpAiService
+export const aiService: ApocNoteAIService = usingMockApi ? mockAiService : httpAiService

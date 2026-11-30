@@ -19,7 +19,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-brand-950 text-white/70">
       <div className="px-5 pt-5 pb-6">
-        <NavLink to="/" onClick={onNavigate} aria-label="KNote 首页">
+        <NavLink to="/" onClick={onNavigate} aria-label="ApocNote 首页">
           <Logo onDark />
         </NavLink>
       </div>
@@ -68,7 +68,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="mt-6 border-t border-white/10 p-4">
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 text-[13px] font-semibold text-white">
-            K
+            A
           </span>
           <div className="min-w-0 leading-tight">
             <p className="truncate text-[13.5px] font-medium text-white">我的空间</p>

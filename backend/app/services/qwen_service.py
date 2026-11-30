@@ -31,7 +31,7 @@ from .errors import (
 from .llm_common import FENCE_RE, parse_json_object  # noqa: F401  FENCE_RE 保留给旧引用
 from .proxy_env import describe_proxy, resolve_proxy
 
-logger = logging.getLogger("knote.qwen")
+logger = logging.getLogger("apocnote.qwen")
 
 
 def extract_json_object(raw: str) -> dict[str, Any]:

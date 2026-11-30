@@ -37,7 +37,7 @@ from .errors import (
 from .job_store import job_store
 from .quality import check_density, hydrate_ids, new_id, section_coverage
 
-logger = logging.getLogger("knote.note")
+logger = logging.getLogger("apocnote.note")
 
 
 # ------------------------------------------------------------------ 序列化

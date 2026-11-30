@@ -6,7 +6,7 @@
     GET   /api/v1/notes                联调辅助：最近笔记摘要
 
 响应体就是前端 src/types/index.ts 里的 ClassNote（camelCase），
-生成成功时通过响应头 X-KNote-Job-Id 返回任务号，供 GET /jobs/{job_id} 查询。
+生成成功时通过响应头 X-ApocNote-Job-Id 返回任务号，供 GET /jobs/{job_id} 查询。
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from ..services.errors import APIError, JobNotFoundError, JobStateError
 from ..services.job_store import job_store
 from ..services.quality import new_id
 
-logger = logging.getLogger("knote.notes")
+logger = logging.getLogger("apocnote.notes")
 
 router = APIRouter(tags=["notes"])
 
@@ -84,7 +84,7 @@ async def generate_note(
                     payload.job_id,
                     existing.id,
                 )
-                return note_response(existing, {"X-KNote-Job-Id": payload.job_id})
+                return note_response(existing, {"X-ApocNote-Job-Id": payload.job_id})
         job_repository.update_job(
             session,
             payload.job_id,
@@ -115,20 +115,23 @@ async def generate_note(
             )
         else:
             job_store.fail(job_id, exc.message)
-        exc.headers = {**exc.headers, "X-KNote-Job-Id": job_id}
+        exc.headers = {**exc.headers, "X-ApocNote-Job-Id": job_id}
         logger.warning("生成失败 job=%s code=%s：%s", job_id, exc.code, exc.message)
         raise
     except Exception as exc:  # 兜底：任何意外都不允许留下「假成功」
+        # 异常原文可能包含服务器路径 / 上游响应；只写服务端日志，任务存固定提示。
+        logger.exception("笔记生成未处理异常 job=%s", job_id)
+        message = "笔记生成失败：服务内部错误，请稍后重试。"
         if db_job is not None:
             job_repository.fail_job(
                 session,
                 job_id,
                 code="note_generation_failed",
-                message=f"{type(exc).__name__}: {exc}",
+                message=message,
                 stage="note",
             )
         else:
-            job_store.fail(job_id, f"{type(exc).__name__}: {exc}")
+            job_store.fail(job_id, message)
         raise
     logger.info(
         "生成成功 job=%s note=%s 用时 %.1fs", job_id, note.id, time.perf_counter() - started
@@ -146,7 +149,7 @@ async def generate_note(
         )
     else:
         job_store.succeed(job_id, note.id)
-    return note_response(note, {"X-KNote-Job-Id": job_id})
+    return note_response(note, {"X-ApocNote-Job-Id": job_id})
 
 
 @router.get("/notes/{note_id}", response_model=ClassNote, summary="读取笔记")

@@ -35,7 +35,7 @@ from .errors import (
     ParaformerNotConfiguredError,
 )
 
-logger = logging.getLogger("knote.asr")
+logger = logging.getLogger("apocnote.asr")
 
 _MAX_RESULT_BYTES = 64 * 1024 * 1024
 
@@ -136,7 +136,7 @@ class ParaformerService:
 
     def _parameters(self) -> dict[str, Any]:
         params: dict[str, Any] = {
-            # 用户明确要求开启时间戳校准；结果中的 begin_time/end_time 才能映射到 KNote
+            # 用户明确要求开启时间戳校准；结果中的 begin_time/end_time 才能映射到 ApocNote
             "timestamp_alignment_enabled": True,
             "diarization_enabled": bool(self.settings.paraformer_diarization_enabled),
         }

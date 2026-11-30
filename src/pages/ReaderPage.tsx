@@ -423,7 +423,7 @@ export function ReaderPage() {
               </div>
               <h1 className={cn('mt-3.5', theme.title)}>{note.title}</h1>
               <p className={theme.subtitle}>
-                KNote 依据 {formatMinutes(note.audioDuration)} 课堂录音自动整理
+                ApocNote 依据 {formatMinutes(note.audioDuration)} 课堂录音自动整理
               </p>
               <div className={cn('mt-4 flex flex-wrap items-center gap-x-4 gap-y-2', theme.meta)}>
                 <span className="inline-flex items-center gap-1.5">
@@ -543,7 +543,7 @@ export function ReaderPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <TriangleAlert size={13} />
-                由 KNote 生成 · 内容仅用于个人学习复习
+                由 ApocNote 生成 · 内容仅用于个人学习复习
               </span>
             </footer>
           </article>

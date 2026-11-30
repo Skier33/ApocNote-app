@@ -22,17 +22,20 @@ from .routers import asr as asr_router
 from .routers import health as health_router
 from .routers import jobs as jobs_router
 from .routers import notes as notes_router
+from .routers import video as video_router
 from .services import job_repository
 from .services.ai_client import build_ai_client
 from .services.asr_service import AsrClient, ParaformerService
 from .services.errors import register_exception_handlers
 from .services.oss_service import OssClient, OssService, cleanup_object
+from .services.video_service import cleanup_stale_temp_files
 
-logger = logging.getLogger("knote.main")
+logger = logging.getLogger("apocnote.main")
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "服务与配置状态（含当前 AI 提供商 / ASR / OSS）"},
     {"name": "asr", "description": "课堂音频上传与 Paraformer 异步转写"},
+    {"name": "video", "description": "课堂视频上传、FFmpeg 音轨提取与现有 ASR 链路复用"},
     {"name": "notes", "description": "笔记生成 / 读取 / 编辑保存"},
     {"name": "jobs", "description": "持久化任务状态与转写结果"},
 ]
@@ -81,6 +84,16 @@ def create_app(
             for orphan_job, object_key in orphaned:
                 await asyncio.to_thread(cleanup_object, oss, object_key, orphan_job)
 
+        # 进程被 kill / 崩溃时临时视频与 WAV 会残留：清理超过 24 小时的旧文件，
+        # 失败只记日志，绝不阻止启动。
+        try:
+            stale_removed = await asyncio.to_thread(cleanup_stale_temp_files)
+        except Exception:  # pragma: no cover - 主逻辑已逐文件兜底
+            logger.warning("启动清理视频临时文件失败（不影响启动）", exc_info=True)
+        else:
+            if stale_removed:
+                logger.info("启动清理：删除 %s 个超过 24 小时的视频临时文件", stale_removed)
+
         if not conf.ai_configured:
             logger.warning(
                 "未配置 %s：/notes/generate 会返回 503 %s_not_configured，"
@@ -100,7 +113,7 @@ def create_app(
                 ", ".join(conf.bailian_missing_env),
             )
         logger.info(
-            "KNote 后端就绪 db=%s provider=%s model=%s asr=%s/%s region=%s",
+            "ApocNote 后端就绪 db=%s provider=%s model=%s asr=%s/%s region=%s",
             conf.database_url,
             ai.provider,
             ai.model_name,
@@ -116,12 +129,13 @@ def create_app(
             db.dispose()
 
     app = FastAPI(
-        title="KNote 课迹后端",
+        title="ApocNote 启示录-课迹后端",
         version=conf.app_version,
         description=(
-            "第四阶段：课堂音频 → OSS → 阿里云百炼 Paraformer（华北2 北京）"
-            " → DeepSeek / 通义千问结构化笔记 → 课堂题目整理，任务落 SQLite。"
-            "不包含登录、队列服务与视频解析。"
+            "课堂音频 / 视频 → （视频先由 FFmpeg 提取音轨）→ OSS → "
+            "阿里云百炼 Paraformer（华北2 北京）→ DeepSeek / 通义千问结构化笔记 → "
+            "课堂题目整理，任务落 SQLite。视频只提取音轨，不做画面理解；"
+            "不包含登录、队列服务与视频网站解析。"
         ),
         lifespan=lifespan,
         openapi_tags=OPENAPI_TAGS,
@@ -134,13 +148,14 @@ def create_app(
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["X-KNote-Job-Id"],
+        expose_headers=["X-ApocNote-Job-Id"],
     )
     register_exception_handlers(app)
 
     prefix = conf.api_prefix
     app.include_router(health_router.router, prefix=prefix)
     app.include_router(asr_router.router, prefix=prefix)
+    app.include_router(video_router.router, prefix=prefix)
     app.include_router(notes_router.router, prefix=prefix)
     app.include_router(jobs_router.router, prefix=prefix)
 
@@ -153,6 +168,7 @@ def create_app(
             "endpoints": [
                 f"{prefix}/health",
                 f"{prefix}/asr",
+                f"{prefix}/asr/video",
                 f"{prefix}/notes/generate",
                 f"{prefix}/notes/{{note_id}}",
                 f"{prefix}/notes",

@@ -36,7 +36,7 @@ def get_job(job_id: str, request: Request) -> JSONResponse:
     if view is None:
         raise JobNotFoundError(
             f"没有任务 {job_id}。持久化任务只保留最近的处理记录；"
-            "音频任务号来自 POST /asr，笔记生成任务号来自响应头 X-KNote-Job-Id。"
+            "音频任务号来自 POST /asr，笔记生成任务号来自响应头 X-ApocNote-Job-Id。"
         )
     return _json(view)
 
@@ -58,3 +58,5 @@ def get_transcript(job_id: str, request: Request) -> JSONResponse:
             f"任务 {job_id} 的转写结果尚未生成（当前状态 {record.status}），请继续轮询 GET /jobs/{job_id}。"
         )
     return JSONResponse(content=transcript.model_dump(mode="json", by_alias=True))
+
+# vvvvoyager and Skier

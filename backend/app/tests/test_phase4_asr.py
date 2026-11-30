@@ -30,7 +30,7 @@ ASR_ENV = dict(
     oss_access_key_id="fake-oss-ak-for-tests",
     oss_access_key_secret="fake-oss-secret-for-tests",
     oss_endpoint="https://oss-cn-beijing.aliyuncs.com",
-    oss_bucket="knote-test-private",
+    oss_bucket="apocnote-test-private",
     oss_region="cn-beijing",
     bailian_api_key="sk-bailian-beijing-fake-for-tests",
     bailian_workspace_id="ws-beijing-test",
@@ -76,7 +76,7 @@ class FakeOss:
 
     def signed_url(self, object_key: str, expires_seconds: int) -> str:
         self.signed.append((object_key, expires_seconds))
-        return f"https://knote-test-private.oss-cn-beijing.aliyuncs.com/{object_key}?Signature=fake"
+        return f"https://apocnote-test-private.oss-cn-beijing.aliyuncs.com/{object_key}?Signature=fake"
 
     def delete_object(self, object_key: str) -> None:
         if self.delete_error:
@@ -235,7 +235,7 @@ def test_asr_requires_beijing_bailian_configuration(settings_factory, stub) -> N
 
 def test_object_key_is_random_and_does_not_contain_filename() -> None:
     key = build_object_key(".mp3")
-    assert key.startswith("knote/asr/") and key.endswith(".mp3")
+    assert key.startswith("apocnote/asr/") and key.endswith(".mp3")
     assert "物理" not in key and "第16章" not in key
     assert len(key.split("/")[-1]) == 32 + len(".mp3")
 
@@ -261,12 +261,12 @@ def test_oss_service_uses_private_signed_url(monkeypatch, settings_factory) -> N
     monkeypatch.setattr("app.services.oss_service.oss2.Bucket", FakeBucket)
     conf = settings_factory(**ASR_ENV)
     service = OssService(conf)
-    service.upload_file("/tmp/fake.mp3", "knote/asr/abc.mp3", "audio/mpeg")
-    url = service.signed_url("knote/asr/abc.mp3", 900)
-    service.delete_object("knote/asr/abc.mp3")
+    service.upload_file("/tmp/fake.mp3", "apocnote/asr/abc.mp3", "audio/mpeg")
+    url = service.signed_url("apocnote/asr/abc.mp3", 900)
+    service.delete_object("apocnote/asr/abc.mp3")
     assert url == "https://signed.example/audio"
-    assert ("init", ("https://oss-cn-beijing.aliyuncs.com", "knote-test-private", {"region": "cn-beijing"})) in calls
-    assert ("sign", ("GET", "knote/asr/abc.mp3", 900, True)) in calls
+    assert ("init", ("https://oss-cn-beijing.aliyuncs.com", "apocnote-test-private", {"region": "cn-beijing"})) in calls
+    assert ("sign", ("GET", "apocnote/asr/abc.mp3", 900, True)) in calls
 
 
 # ------------------------------------------------------------------ 上传成功 / 全链路
@@ -295,7 +295,7 @@ def test_upload_success_runs_asr_and_persists_job(settings_factory, stub) -> Non
         # OSS 上传 + 有限期签名 + 清理
         assert len(oss.uploads) == 1
         key, content_type, data = oss.uploads[0]
-        assert key.startswith("knote/asr/") and key.endswith(".mp3")
+        assert key.startswith("apocnote/asr/") and key.endswith(".mp3")
         assert content_type == "audio/mpeg" and data == "ID3-fake-content-123"
         assert oss.signed and oss.signed[0][1] == 900
         assert oss.deleted == [key]
@@ -309,7 +309,7 @@ def test_upload_success_runs_asr_and_persists_job(settings_factory, stub) -> Non
         assert [s["speaker"] for s in transcript["segments"]] == ["speaker_1", "speaker_2"]
         assert "函数的极限" in transcript["text"]
         # 临时文件必须删除
-        assert not list((Path("/tmp") / "knote-asr").glob(f"{job_id}-*"))
+        assert not list((Path("/tmp") / "apocnote-asr").glob(f"{job_id}-*"))
     finally:
         client.__exit__(None, None, None)
 
@@ -383,7 +383,7 @@ def test_generate_note_is_idempotent_for_same_job(settings_factory, stub) -> Non
         second = client.post("/api/v1/notes/generate", json=body)
         assert second.status_code == 200, second.text
         assert second.json()["id"] == note_id
-        assert second.headers.get("X-KNote-Job-Id") == job_id
+        assert second.headers.get("X-ApocNote-Job-Id") == job_id
         assert len(stub.calls) == calls_after_first, "重复请求不应该再次调用 AI"
 
         # 题目回存完成后再次调用，依旧复用同一份笔记
@@ -560,7 +560,7 @@ def test_restart_marks_inflight_job_failed(settings_factory, stub) -> None:
             session,
             "job_inflight01",
             status=job_repository.STATUS_TRANSCRIBING,
-            oss_object_key="knote/asr/orphan.mp3",
+            oss_object_key="apocnote/asr/orphan.mp3",
         )
     first.__exit__(None, None, None)
 
@@ -571,7 +571,7 @@ def test_restart_marks_inflight_job_failed(settings_factory, stub) -> None:
         assert job["status"] == "failed"
         assert job["errorCode"] == "server_restarted"
         # 启动时顺手清理残留 OSS 对象
-        assert "knote/asr/orphan.mp3" in oss.deleted
+        assert "apocnote/asr/orphan.mp3" in oss.deleted
     finally:
         second.__exit__(None, None, None)
 

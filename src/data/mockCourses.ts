@@ -3,7 +3,7 @@ import type { Course } from '../types'
 export const mockCourses: Course[] = [
   {
     id: 'course-math',
-    name: '高等数学（上）'
+    name: '高等数学（上）',
     teacher: '王振宇',
     code: 'MATH101',
     accent: 'blue',

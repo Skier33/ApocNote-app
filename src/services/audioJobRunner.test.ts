@@ -427,8 +427,9 @@ describe('真实进度映射：不编造百分比', () => {
     })
   })
 
-  it('8 个后端状态映射到 5 个前端阶段', () => {
+  it('9 个后端状态映射到 5 个前端阶段', () => {
     expect(audioStatusToStage('uploaded')).toBe(0)
+    expect(audioStatusToStage('extracting_audio')).toBe(0)
     expect(audioStatusToStage('uploading_to_oss')).toBe(0)
     expect(audioStatusToStage('submitting_asr')).toBe(1)
     expect(audioStatusToStage('transcribing')).toBe(1)
@@ -438,8 +439,9 @@ describe('真实进度映射：不编造百分比', () => {
     expect(audioStatusToStage('failed')).toBe(0)
   })
 
-  it('真实进度页对 8 个后端状态都有明确中文标签', () => {
+  it('真实进度页对 9 个后端状态都有明确中文标签', () => {
     expect(jobStatusLabel('uploaded')).toBe('音频上传中')
+    expect(jobStatusLabel('extracting_audio')).toBe('视频音轨提取中')
     expect(jobStatusLabel('uploading_to_oss')).toBe('音频上传中')
     expect(jobStatusLabel('submitting_asr')).toBe('语音识别中')
     expect(jobStatusLabel('transcribing')).toBe('语音识别中')
@@ -447,5 +449,36 @@ describe('真实进度映射：不编造百分比', () => {
     expect(jobStatusLabel('extracting_questions')).toBe('课堂题目提取中')
     expect(jobStatusLabel('completed')).toBe('任务完成')
     expect(jobStatusLabel('failed')).toBe('任务失败')
+  })
+})
+
+describe('视频任务：提取音轨阶段如实展示', () => {
+  it('视频提交提示与 FFmpeg 阶段日志都使用视频措辞', async () => {
+    const videoJob: PendingJob = {
+      ...JOB,
+      file: { name: '课堂.mp4', size: 2048, type: 'video/mp4', kind: 'video', duration: 12.5 },
+    }
+    const api = makeApi({
+      getAudioJob: sequence([
+        audioJob({ status: 'extracting_audio' }),
+        audioJob({ status: 'generating_note' }),
+        audioJob({ status: 'completed', progress: 100 }),
+      ]),
+    })
+    const logs: string[] = []
+
+    await runAudioJob({
+      job: videoJob,
+      api,
+      extractQuestions: () => [],
+      onLog: (line) => logs.push(line),
+      sleep: noSleep,
+    })
+
+    expect(logs[0]).toContain('正在提交视频任务')
+    expect(logs.some((line) => line.includes('FFmpeg 提取视频音轨'))).toBe(true)
+    // 视频任务同样走完整 ASR / 笔记 / 题目链路
+    expect(api.getJobTranscript).toHaveBeenCalledWith('asr_1')
+    expect(api.generateNote).toHaveBeenCalled()
   })
 })

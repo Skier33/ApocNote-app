@@ -26,7 +26,7 @@ function health(overrides: {
 } = {}): HealthResponse {
   return {
     status: 'ok',
-    app: 'KNote Backend',
+    app: 'ApocNote Backend',
     version: '0.4.0',
     time: '2026-11-28T12:00:00+00:00',
     database: { ready: true, dialect: 'sqlite', notes: 3 },

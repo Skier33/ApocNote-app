@@ -125,7 +125,7 @@ async def check_oss(conf: Settings) -> str:
     oss = _Oss(conf)
     key = build_object_key(".wav")
     result = PASSED
-    with tempfile.TemporaryDirectory(prefix="knote-live-oss-") as temp_dir:
+    with tempfile.TemporaryDirectory(prefix="apocnote-live-oss-") as temp_dir:
         path = Path(temp_dir) / "probe.wav"
         write_silence(path)
         try:
@@ -322,7 +322,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="KNote 第四阶段 OSS / Paraformer 真实自检")
+    parser = argparse.ArgumentParser(description="ApocNote 第四阶段 OSS / Paraformer 真实自检")
     parser.add_argument("--audio", help="真实课堂音频路径（用于 Paraformer 真实转写）")
     return asyncio.run(main_async(parser.parse_args()))
 

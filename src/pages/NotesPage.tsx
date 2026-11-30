@@ -135,7 +135,7 @@ export function NotesPage() {
             desc={
               notes.length
                 ? '换个关键词，或清除课程筛选后再试。'
-                : '上传一段课堂录音，KNote 会自动整理成结构化笔记。'
+                : '上传一段课堂录音，ApocNote 会自动整理成结构化笔记。'
             }
             action={
               notes.length ? (

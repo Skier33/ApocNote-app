@@ -122,6 +122,49 @@ describe('POST /asr：multipart 快速返回 jobId', () => {
     expect((err as Error).message).toContain('真实模式需要本地音频文件')
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('视频文件提交到 /asr/video，而不是音频接口', async () => {
+    rememberRawFile(new File([new Uint8Array(8)], '课堂.mp4', { type: 'video/mp4' }))
+    const videoMeta: UploadedFileMeta = {
+      name: '课堂.mp4',
+      size: 2048,
+      type: 'video/mp4',
+      kind: 'video',
+      duration: 12.5,
+    }
+    const fetchMock = vi.fn(async () =>
+      json({ jobId: 'asr_v1', status: 'uploaded', message: '已接收《课堂.mp4》' }, 202),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const created = await httpAiService.submitAudioJob!(videoMeta, { courseName: '高等数学' })
+
+    expect(created.jobId).toBe('asr_v1')
+    const [url, init] = lastCall(fetchMock)
+    expect(url).toBe(`${BASE}/asr/video`)
+    const form = init.body as FormData
+    expect((form.get('file') as File).name).toBe('课堂.mp4')
+    expect(JSON.parse(String(form.get('meta')))).toEqual(videoMeta)
+  })
+
+  it('视频没有本地文件时报 video_file_missing，区分音频错误', async () => {
+    rememberRawFile(null)
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const videoMeta: UploadedFileMeta = {
+      name: '课堂.mp4',
+      size: 2048,
+      type: 'video/mp4',
+      kind: 'video',
+      duration: 12.5,
+    }
+
+    const err = await httpAiService.submitAudioJob!(videoMeta).catch((e: unknown) => e)
+
+    expect(err).toMatchObject({ name: 'ApiError', code: 'video_file_missing' })
+    expect((err as Error).message).toContain('真实模式需要本地视频文件')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })
 
 describe('GET /jobs 与 transcript', () => {

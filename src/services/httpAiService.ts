@@ -10,7 +10,7 @@ import type {
   ExtractClassQuestionsRequest,
   GenerateNoteRequest,
   GenerateQuestionRequest,
-  KNoteAIService,
+  ApocNoteAIService,
   NotePatchRequest,
   Question,
   TranscribeResult,
@@ -23,6 +23,7 @@ export { ApiError } from './apiError'
  *
  * 第四阶段接口：
  *   POST  {base}/asr                    multipart: file, meta, hint -> { jobId, status, message }
+ *   POST  {base}/asr/video              视频：后端 FFmpeg 提取音轨后复用同一条 ASR/笔记链路
  *   GET   {base}/jobs/{job_id}          -> JobView（持久化任务状态）
  *   GET   {base}/jobs/{job_id}/transcript -> TranscribeResult（仅 ASR 成功后可用）
  *   POST  {base}/notes/generate         json: GenerateNoteRequest（带 jobId 并入任务链）
@@ -139,11 +140,14 @@ function submitAudioJob(
   hint?: { courseName?: string },
 ): Promise<AudioJobCreated> {
   const raw = getRawFile()
+  const isVideo = file?.kind === 'video'
   if (!raw) {
     return Promise.reject(
       new ApiError(
-        '真实模式需要本地音频文件：请回到上传页重新选择 MP3 / WAV / M4A / AAC / OGG / FLAC 文件（示例录音仅用于 Mock 模式）。',
-        { status: 0, code: 'audio_file_missing' },
+        isVideo
+          ? '真实模式需要本地视频文件：请回到上传页重新选择 MP4 / MOV / M4V / WEBM 文件（示例录音仅用于 Mock 模式）。'
+          : '真实模式需要本地音频文件：请回到上传页重新选择 MP3 / WAV / M4A / AAC / OGG / FLAC 文件（示例录音仅用于 Mock 模式）。',
+        { status: 0, code: isVideo ? 'video_file_missing' : 'audio_file_missing' },
       ),
     )
   }
@@ -151,10 +155,10 @@ function submitAudioJob(
   form.append('file', raw)
   if (file) form.append('meta', JSON.stringify(file))
   form.append('hint', hint?.courseName ? `zh-CN:${hint.courseName}` : 'zh-CN')
-  return request<AudioJobCreated>('/asr', { method: 'POST', body: form })
+  return request<AudioJobCreated>(isVideo ? '/asr/video' : '/asr', { method: 'POST', body: form })
 }
 
-type UploadedFileMetaArg = Parameters<NonNullable<KNoteAIService['submitAudioJob']>>[0]
+type UploadedFileMetaArg = Parameters<NonNullable<ApocNoteAIService['submitAudioJob']>>[0]
 
 /** 轮询器需要的 API 集合；真实模式下 useGeneration 直接使用这份实现 */
 export const httpAudioJobApi: AudioJobApi = {
@@ -179,11 +183,11 @@ export const httpAudioJobApi: AudioJobApi = {
   },
 }
 
-export const httpAiService: KNoteAIService = {
+export const httpAiService: ApocNoteAIService = {
   /**
    * 兼容旧契约的便捷方法：提交音频任务 → 轮询到 ASR 成功 → 返回转写。
    * 第四阶段进度页不会调用它（进度页用 runAudioJob 展示真实阶段），
-   * 保留是为了 KNoteAIService 接口完整，且确实走真实云端而不是示例数据。
+   * 保留是为了 ApocNoteAIService 接口完整，且确实走真实云端而不是示例数据。
    */
   async transcribe(file, onChunk, hint) {
     onChunk?.('正在提交转写任务…')

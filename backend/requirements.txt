@@ -1,4 +1,4 @@
-# KNote 后端依赖（Python >= 3.11）
+# ApocNote 后端依赖（Python >= 3.11）
 # 安装：pip install -r requirements.txt
 # 本地实测版本：fastapi 0.165 / pydantic 2.14 / SQLAlchemy 2.1 / httpx 0.28 / uvicorn 0.54
 # 第四阶段实测：dashscope 2.1.2（Paraformer，华北2 北京）/ oss2 2.19.1

@@ -41,7 +41,7 @@ def test_missing_api_key_fails_loudly(make_client, stub) -> None:
     assert "不会用示例数据" in error["message"]
     assert stub.calls == []  # 没配置就一个请求都不发
     _assert_nothing_saved(client)
-    job = client.get(f"/api/v1/jobs/{response.headers['X-KNote-Job-Id']}").json()
+    job = client.get(f"/api/v1/jobs/{response.headers['X-ApocNote-Job-Id']}").json()
     assert job["status"] == "error"
     assert "DASHSCOPE_API_KEY" in job["error"]
     client.__exit__(None, None, None)

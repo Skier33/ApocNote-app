@@ -392,7 +392,7 @@ def settings_factory(tmp_path: Path) -> Callable[..., Settings]:
             "ai_provider": "qwen",
             "dashscope_api_key": "sk-test-fake-key-for-unit-tests",
             "deepseek_api_key": "",
-            "database_url": f"sqlite:///{tmp_path / f'knote-{db_counter['n']}.db'}",
+            "database_url": f"sqlite:///{tmp_path / f'apocnote-{db_counter['n']}.db'}",
             "qwen_repair_retries": 1,
             "deepseek_repair_retries": 1,
             "qwen_timeout_seconds": 5,

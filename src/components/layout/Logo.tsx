@@ -1,7 +1,7 @@
 import { NotebookPen } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
-/** KNote 文字 Logo：图标 + 英文标识 + 中文副名 */
+/** ApocNote 文字 Logo：图标 + 英文标识 + 中文副名 */
 export function Logo({
   compact = false,
   className,
@@ -29,7 +29,7 @@ export function Logo({
               onDark ? 'text-white' : 'text-ink-900',
             )}
           >
-            KNote
+            ApocNote
           </span>
           <span
             className={cn(
@@ -37,7 +37,7 @@ export function Logo({
               onDark ? 'text-white/60' : 'text-ink-400',
             )}
           >
-            课迹
+            启示录-课迹
           </span>
         </span>
       )}

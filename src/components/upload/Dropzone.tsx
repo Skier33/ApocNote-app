@@ -1,14 +1,16 @@
 import { useRef, useState, type DragEvent } from 'react'
 import { FileAudio, FileVideo, Sparkles, Trash2, UploadCloud } from 'lucide-react'
 import {
-  ACCEPT_ATTR,
-  ACCEPTED_EXT,
   AUDIO_ACCEPT_ATTR,
   AUDIO_EXT,
   MAX_AUDIO_FILE_MB,
   MAX_FILE_MB,
+  MAX_VIDEO_FILE_MB,
+  MAX_VIDEO_SECONDS,
+  VIDEO_ACCEPT_ATTR,
+  VIDEO_EXT,
 } from '../../data/options'
-import type { UploadedFileMeta } from '../../types'
+import type { MediaKind, UploadedFileMeta } from '../../types'
 import { formatBytes, formatClock } from '../../utils/format'
 import { cn } from '../../utils/cn'
 
@@ -17,8 +19,10 @@ interface DropzoneProps {
   previewUrl: string | null
   error: string | null
   inspecting: boolean
-  /** true = 第四阶段真实模式：只收音频、2GB、绝不把文件说成“仅在本地” */
+  /** true = 第四阶段真实模式：音频 2GB / 12h，视频 1GB / 4h，绝不把文件说成“仅在本地” */
   real?: boolean
+  /** 当前上传入口：音频 / 视频（视频只提取音轨） */
+  media?: MediaKind
   onFile: (file: File) => void
   onClear: () => void
   onUseSample: () => void
@@ -30,12 +34,15 @@ export function Dropzone({
   error,
   inspecting,
   real = false,
+  media = 'audio',
   onFile,
   onClear,
   onUseSample,
 }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
+  const isVideoEntry = media === 'video'
+  const acceptAttr = isVideoEntry ? VIDEO_ACCEPT_ATTR : AUDIO_ACCEPT_ATTR
 
   const pick = (list: FileList | null) => {
     const f = list?.[0]
@@ -102,8 +109,12 @@ export function Dropzone({
 
         <p className="mt-3 text-[12px] text-ink-400">
           {real
-            ? '真实模式：音频会先上传到私有 OSS，Paraformer 转写完成后后台会删除临时对象。'
-            : '演示模式：文件仅在本地浏览器读取，不会上传到任何服务器。'}
+            ? isVideo
+              ? '真实模式：视频仅在后端用 FFmpeg 提取音轨，原始视频不上传 OSS；处理结束后删除临时文件。'
+              : '真实模式：音频会先上传到私有 OSS，Paraformer 转写完成后后台会删除临时对象。'
+            : isVideo
+              ? 'Mock 演示：文件仅在本地浏览器读取，不会上传，也不会真实提取视频音轨。'
+              : '演示模式：文件仅在本地浏览器读取，不会上传到任何服务器。'}
         </p>
       </div>
     )
@@ -126,7 +137,7 @@ export function Dropzone({
       }}
       role="button"
       tabIndex={0}
-      aria-label="选择或拖拽课堂录音文件"
+      aria-label={isVideoEntry ? '选择或拖拽课堂视频文件' : '选择或拖拽课堂录音文件'}
       className={cn(
         'cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors sm:p-12',
         over
@@ -137,7 +148,7 @@ export function Dropzone({
       <input
         ref={inputRef}
         type="file"
-        accept={real ? AUDIO_ACCEPT_ATTR : ACCEPT_ATTR}
+        accept={acceptAttr}
         className="hidden"
         onChange={(e) => {
           pick(e.target.files)
@@ -153,19 +164,25 @@ export function Dropzone({
         <UploadCloud size={26} strokeWidth={1.8} />
       </span>
       <p className="mt-4 text-[15px] font-semibold text-ink-800">
-        拖拽课堂录音到这里，或点击选择文件
+        {isVideoEntry
+          ? '拖拽课堂视频到这里，或点击选择文件'
+          : '拖拽课堂录音到这里，或点击选择文件'}
       </p>
       <p className="mt-1.5 text-[13px] text-ink-500">
         {real
-          ? `支持 ${AUDIO_EXT.join(' / ')}，单文件不超过 ${MAX_AUDIO_FILE_MB / 1024}GB / 12 小时`
-          : `支持 ${ACCEPTED_EXT.join(' / ')}，单文件不超过 ${MAX_FILE_MB}MB`}
+          ? isVideoEntry
+            ? `支持 ${VIDEO_EXT.join(' / ')}，单文件不超过 ${MAX_VIDEO_FILE_MB / 1024}GB / ${MAX_VIDEO_SECONDS / 3600} 小时（仅提取音轨）`
+            : `支持 ${AUDIO_EXT.join(' / ')}，单文件不超过 ${MAX_AUDIO_FILE_MB / 1024}GB / 12 小时`
+          : isVideoEntry
+            ? `支持 ${VIDEO_EXT.join(' / ')}，单文件不超过 ${MAX_FILE_MB}MB；Mock 演示，不会真实提取视频音轨`
+            : `支持 ${AUDIO_EXT.join(' / ')}，单文件不超过 ${MAX_FILE_MB}MB`}
       </p>
       {error ? (
         <p className="mx-auto mt-3 max-w-md rounded-lg bg-rose-50 px-3 py-2 text-[13px] text-rose-700 ring-1 ring-rose-200">
           {error}
         </p>
       ) : null}
-      {!real ? (
+      {!real && !isVideoEntry ? (
         <button
           type="button"
           onClick={(e) => {

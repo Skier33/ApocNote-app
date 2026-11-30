@@ -1,5 +1,8 @@
 # KNote Final 阶段验收报告
 
+> 更名说明（2026-11-29）：项目原名 KNote（课迹），现已更名为 ApocNote（启示录-课迹）。本报告为历史记录，正文与交付物文件名保留当时的名称，未改写历史哈希与验收证据。
+
+
 > 验收日期：2026-11-29
 > 环境：Linux 云沙箱；Python 3.12.13；Node.js + Vite 8；后端 FastAPI + SQLite；OSS SDK oss2 2.19.1。
 > 本报告只记录 Final 阶段实际执行的结果。未执行的项明确写 SKIPPED，绝不把 SKIPPED 当 PASSED。

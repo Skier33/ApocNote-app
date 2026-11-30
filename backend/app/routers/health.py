@@ -31,7 +31,6 @@ def health(request: Request) -> HealthResponse:
         database={
             "ready": db_ready,
             "dialect": "sqlite",
-            "path": settings.database_url.replace("sqlite:///", ""),
             "notes": db.count_notes() if db_ready else 0,
         },
         qwen=QwenHealth(

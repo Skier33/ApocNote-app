@@ -1,5 +1,8 @@
 # KNote 第五阶段验收报告（A–R）
 
+> 更名说明（2026-11-29）：项目原名 KNote（课迹），现已更名为 ApocNote（启示录-课迹）。本报告为历史记录，正文与交付物文件名保留当时的名称，未改写历史哈希与验收证据。
+
+
 > 验收日期：2026-11-28
 > 环境：Linux 云沙箱；前端 React 19 + Vite 8；后端 FastAPI + SQLite；真实云端为阿里云 OSS（北京）、百炼 Paraformer（华北2 北京）、DeepSeek 官方 API。
 > 报告中的 PASSED 均来自本轮实际执行；未执行的项会明确写 SKIPPED，绝不把 SKIPPED 当 PASSED。所有密钥、签名 URL、`.env` 内容均未写入本报告。

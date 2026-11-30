@@ -36,7 +36,7 @@ from .errors import (
 from .llm_common import parse_json_object
 from .proxy_env import describe_proxy, resolve_proxy
 
-logger = logging.getLogger("knote.deepseek")
+logger = logging.getLogger("apocnote.deepseek")
 
 
 class DeepSeekClient:

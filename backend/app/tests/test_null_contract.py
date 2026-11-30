@@ -402,7 +402,7 @@ def test_job_view_omits_optional_nulls(make_client) -> None:
     client = make_client(dashscope_api_key="")
     response = client.post("/api/v1/notes/generate", json=SHORT_BODY)
     assert response.status_code == 503
-    job = client.get(f"/api/v1/jobs/{response.headers['X-KNote-Job-Id']}").json()
+    job = client.get(f"/api/v1/jobs/{response.headers['X-ApocNote-Job-Id']}").json()
     assert job["status"] == "error"
     assert job["error"]  # 有值的字段照常返回
     assert "noteId" not in job, "没有笔记时 noteId 应省略，而不是返回 null"

@@ -249,7 +249,7 @@ def test_fingerprint_is_not_reversible_and_never_echoes_the_key() -> None:
 def test_production_assembly_has_no_test_transport(settings_factory) -> None:
     """create_app 不传 transport 时，客户端就是真实出站；测试桩只在显式注入时存在。
 
-    用 settings_factory 的临时库，绝不去碰 backend/data/knote.db。
+    用 settings_factory 的临时库，绝不去碰 backend/data/apocnote.db。
     """
     with TestClient(create_app(settings_factory(dashscope_api_key=""))) as client:
         assert client.app.state.ai._transport is None

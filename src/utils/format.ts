@@ -69,3 +69,5 @@ export function fromNow(value: string | number | Date): string {
   if (day < 30) return `${Math.floor(day / 7)} 周前`
   return formatDate(value)
 }
+
+// vvvvoyager and Skier

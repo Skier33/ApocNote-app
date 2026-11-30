@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ClipboardList, Info, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowRight, ClipboardList, FileAudio, FileVideo, Info, Sparkles, Wand2 } from 'lucide-react'
 import { ModePicker } from '../components/upload/ModePicker'
 import { StylePicker } from '../components/upload/StylePicker'
 import { Dropzone } from '../components/upload/Dropzone'
 import { Button } from '../components/ui/Button'
 import { Card, SectionHeading } from '../components/ui/Card'
-import { ACCEPTED_EXT, AUDIO_EXT, MAX_AUDIO_FILE_MB } from '../data/options'
+import {
+  AUDIO_EXT,
+  MAX_AUDIO_FILE_MB,
+  MAX_VIDEO_FILE_MB,
+  VIDEO_EXT,
+} from '../data/options'
 import { mockCourses } from '../data/mockCourses'
 import { useSettings } from '../hooks/useSettings'
 import { useToast } from '../hooks/useToast'
@@ -21,7 +26,7 @@ import {
   validateFile,
 } from '../services/fileService'
 import { storage } from '../services/storageService'
-import type { UploadedFileMeta } from '../types'
+import type { MediaKind, UploadedFileMeta } from '../types'
 import { formatMinutes } from '../utils/format'
 import { styleName } from '../utils/noteStyle'
 import { uid } from '../utils/id'
@@ -46,6 +51,8 @@ export function UploadPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [inspecting, setInspecting] = useState(false)
+  /** 音频 / 视频入口互斥：视频只提取音轨，避免把视频误当音频上传 */
+  const [mediaMode, setMediaMode] = useState<MediaKind>('audio')
 
   const [courseName, setCourseName] = useState('')
   const [chapterLabel, setChapterLabel] = useState('')
@@ -63,7 +70,7 @@ export function UploadPage() {
   )
 
   const handleFile = async (picked: File) => {
-    const invalid = validateFile(picked, mode)
+    const invalid = validateFile(picked, mode, mediaMode)
     if (invalid) {
       setError(invalid)
       toast.push(invalid, 'error')
@@ -77,7 +84,7 @@ export function UploadPage() {
     rememberRawFile(picked)
     setInspecting(true)
     const info = await inspectFile(picked)
-    const durationError = validateDuration(info.duration, mode)
+    const durationError = validateDuration(info.duration, mode, mediaMode)
     if (durationError) {
       rememberRawFile(null)
       revokePreviewUrl(url)
@@ -100,7 +107,11 @@ export function UploadPage() {
 
   const useSample = () => {
     if (real) {
-      toast.push('真实模式不支持示例录音，请上传本地音频文件', 'error')
+      toast.push('真实模式不支持示例录音，请上传本地音频 / 视频文件', 'error')
+      return
+    }
+    if (mediaMode === 'video') {
+      toast.push('示例课堂录音仅用于音频入口；视频请选择本地 MP4 / MOV 文件', 'error')
       return
     }
     revokePreviewUrl(urlRef.current)
@@ -123,16 +134,34 @@ export function UploadPage() {
     setError(null)
   }
 
+  const switchMedia = (next: MediaKind) => {
+    if (next === mediaMode) return
+    clear()
+    setMediaMode(next)
+    setInspecting(false)
+    setFormError(null)
+  }
+
   const start = () => {
     if (submitLock.current) return
+    const mediaLabel = mediaMode === 'video' ? '视频' : '音频'
     if (!meta) {
-      setFormError(real ? '请先选择本地音频文件' : '请先选择课堂录音或视频文件')
+      setFormError(
+        real
+          ? `请先选择本地${mediaLabel}文件`
+          : `请先选择课堂录音${mediaMode === 'video' ? '或视频' : ''}`,
+      )
       toast.push('请先选择文件', 'error')
       return
     }
     if (real && !getRawFile()) {
-      setFormError('真实模式需要本地音频文件（示例录音仅用于 Mock 模式），请重新选择文件')
-      toast.push('请重新选择本地音频文件', 'error')
+      setFormError(`真实模式需要本地${mediaLabel}文件（示例录音仅用于 Mock 模式），请重新选择文件`)
+      toast.push(`请重新选择本地${mediaLabel}文件`, 'error')
+      return
+    }
+    if (meta.kind !== mediaMode) {
+      setFormError(`当前入口是课堂${mediaLabel}，请重新选择对应文件`)
+      toast.push('文件类型与入口不匹配', 'error')
       return
     }
     if (!courseName.trim()) {
@@ -164,20 +193,60 @@ export function UploadPage() {
         </h1>
         <p className="mt-2 text-[13.5px] leading-6 text-ink-500">
           {real
-            ? '选择一段课堂录音，KNote 会上传到私有 OSS 并调用 Paraformer 转写，再用 AI 整理成结构化笔记。'
-            : '选择一段课堂录音或录屏，设置课程与笔记偏好，KNote 会把它整理成结构化学习笔记。'}
+            ? '选择一段课堂录音或视频。视频只在后端用 FFmpeg 提取音轨（不做画面理解），随后与音频一样上传私有 OSS、调用 Paraformer 并整理成结构化笔记。'
+            : mediaMode === 'video'
+              ? 'Mock 演示不会真实提取视频音轨，也不会生成真实转写；仅用于展示上传与笔记界面。'
+              : '选择一段课堂录音或录屏，设置课程与笔记偏好，ApocNote 会把它整理成结构化学习笔记。演示模式使用模拟数据，不产生真实转写。'}
         </p>
+        <div
+          className="mt-4 inline-flex rounded-lg bg-ink-100 p-1"
+          role="tablist"
+          aria-label="上传类型"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mediaMode === 'audio'}
+            onClick={() => switchMedia('audio')}
+            className={
+              mediaMode === 'audio'
+                ? 'inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-[13px] font-medium text-ink-900 shadow-sm'
+                : 'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-700'
+            }
+          >
+            <FileAudio size={14} />
+            课堂音频
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mediaMode === 'video'}
+            onClick={() => switchMedia('video')}
+            className={
+              mediaMode === 'video'
+                ? 'inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-[13px] font-medium text-ink-900 shadow-sm'
+                : 'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-700'
+            }
+          >
+            <FileVideo size={14} />
+            课堂视频
+          </button>
+        </div>
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
           <Card className="p-4 sm:p-5">
             <SectionHeading
-              title="课堂录音"
+              title={mediaMode === 'video' ? '课堂视频' : '课堂录音'}
               desc={
-                real
-                  ? '上传到私有 OSS 后提交 Paraformer，音频格式由前后端双重校验'
-                  : '支持拖拽上传，文件只在本地浏览器读取'
+                mediaMode === 'video'
+                  ? real
+                    ? '仅提取音轨（FFmpeg），原始视频不会上传到 OSS；后续转写链路与音频完全一致'
+                    : 'Mock 演示：文件只在本地浏览器读取，不会真实提取视频音轨'
+                  : real
+                    ? '上传到私有 OSS 后提交 Paraformer，音频格式由前后端双重校验'
+                    : '支持拖拽上传，文件只在本地浏览器读取'
               }
             />
             <Dropzone
@@ -186,6 +255,7 @@ export function UploadPage() {
               error={error}
               inspecting={inspecting}
               real={real}
+              media={mediaMode}
               onFile={handleFile}
               onClear={clear}
               onUseSample={useSample}
@@ -206,11 +276,11 @@ export function UploadPage() {
                     setCourseName(e.target.value)
                     setFormError(null)
                   }}
-                  list="knote-courses"
+                  list="apocnote-courses"
                   placeholder="例如：高等数学（上）"
                   className="h-11 w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink-800 outline-none transition-colors placeholder:text-ink-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
                 />
-                <datalist id="knote-courses">
+                <datalist id="apocnote-courses">
                   {mockCourses.map((c) => (
                     <option key={c.id} value={c.name} />
                   ))}
@@ -245,7 +315,8 @@ export function UploadPage() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[12.5px] text-ink-400">
-              预计处理 {formatMinutes(meta?.duration ?? 0)}录音 · 生成约 5 个步骤
+              预计处理 {formatMinutes(meta?.duration ?? 0)}
+              {mediaMode === 'video' ? '视频（仅音轨）' : '录音'} · 生成约 5 个步骤
             </p>
             <Button
               size="lg"
@@ -279,9 +350,13 @@ export function UploadPage() {
               className="mt-4"
               icon={<Sparkles size={16} />}
               onClick={useSample}
-              disabled={real}
+              disabled={real || mediaMode === 'video'}
             >
-              {real ? '真实模式需上传本地音频' : '载入示例录音'}
+              {real
+                ? '真实模式需上传本地文件'
+                : mediaMode === 'video'
+                  ? '视频入口不支持示例录音'
+                  : '载入示例录音'}
             </Button>
           </Card>
 
@@ -291,18 +366,42 @@ export function UploadPage() {
               支持的格式
             </p>
             <p className="mt-2.5 text-[12.5px] leading-6 text-ink-500">
-              {(real ? AUDIO_EXT : ACCEPTED_EXT).join(' · ')}
+              {(mediaMode === 'video' ? VIDEO_EXT : AUDIO_EXT).join(' · ')}
             </p>
             <ul className="mt-3 space-y-2 text-[12.5px] leading-6 text-ink-500">
               <li className="flex gap-2">
                 <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
-                建议单节课录音（20-120 分钟），安静环境下效果最好
+                {mediaMode === 'video'
+                  ? '建议单节课堂视频（20-120 分钟）；只识别声音，画面不会被解析'
+                  : '建议单节课录音（20-120 分钟），安静环境下效果最好'}
               </li>
-              {real ? (
+              {mediaMode === 'video' ? (
+                real ? (
+                  <>
+                    <li className="flex gap-2">
+                      <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
+                      视频需后端安装 FFmpeg；单文件上限 {MAX_VIDEO_FILE_MB / 1024}GB / 4 小时
+                    </li>
+                    <li className="flex gap-2">
+                      <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
+                      只提取第一条音轨，不做画面理解 / OCR / PPT 识别；无音轨的视频会明确失败
+                    </li>
+                    <li className="flex gap-2">
+                      <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
+                      提取后的音频上传私有 OSS，处理完成即删除；原始视频不会长期保存
+                    </li>
+                  </>
+                ) : (
+                  <li className="flex gap-2">
+                    <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
+                    Mock 演示：使用模拟数据，不会真实提取视频音轨，也不会上传文件
+                  </li>
+                )
+              ) : real ? (
                 <>
                   <li className="flex gap-2">
                     <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />
-                    只接受音频文件，不支持视频；单文件上限 {MAX_AUDIO_FILE_MB / 1024}GB / 12 小时
+                    单文件上限 {MAX_AUDIO_FILE_MB / 1024}GB / 12 小时（Paraformer 限制）
                   </li>
                   <li className="flex gap-2">
                     <ArrowRight size={13} className="mt-1 shrink-0 text-brand-500" />

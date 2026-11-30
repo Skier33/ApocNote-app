@@ -8,7 +8,7 @@ import type {
   ExtractClassQuestionsRequest,
   GenerateNoteRequest,
   GenerateQuestionRequest,
-  KNoteAIService,
+  ApocNoteAIService,
   Question,
   TranscribeResult,
 } from '../types'
@@ -17,7 +17,7 @@ import { sleep, uid } from '../utils/id'
 /**
  * 模拟 AI 服务（第一阶段唯一实现）。
  *
- * 所有耗时都用 sleep 伪装成网络往返，返回结构严格满足 KNoteAIService，
+ * 所有耗时都用 sleep 伪装成网络往返，返回结构严格满足 ApocNoteAIService，
  * 因此后续把 services/httpAiService.ts 打开即可平滑替换真实接口，
  * 页面与 hooks 不需要任何改动。
  */
@@ -115,7 +115,7 @@ export async function mockGenerateQuestions(
   return shuffle(picked).map((q) => ({ ...q, id: uid('q') }))
 }
 
-export const mockAiService: KNoteAIService = {
+export const mockAiService: ApocNoteAIService = {
   transcribe: (file, onChunk, hint) => mockTranscribe(file, onChunk, hint),
   generateNote: mockGenerateNote,
   generateQuestions: mockGenerateQuestions,

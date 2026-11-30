@@ -1,5 +1,5 @@
 /**
- * KNote（课迹）—— 全局类型定义
+ * ApocNote（启示录-课迹）—— 全局类型定义
  *
  * 这里是前端与后续真实 AI 服务之间的「数据契约」。
  * 接入真实 API 时，后端返回的 JSON 只需满足这些结构即可无缝替换模拟数据。
@@ -30,6 +30,7 @@ export type JobStatus = 'idle' | 'running' | 'success' | 'error'
  */
 export type AudioJobStatus =
   | 'uploaded'
+  | 'extracting_audio'
   | 'uploading_to_oss'
   | 'submitting_asr'
   | 'transcribing'
@@ -346,7 +347,7 @@ export interface GenerateQuestionRequest {
   difficulty?: 1 | 2 | 3
 }
 
-export interface KNoteAIService {
+export interface ApocNoteAIService {
   /**
    * 阶段一：语音转写（真实场景为 ASR 接口）。
    * hint.courseName 只用于模拟阶段挑选转写稿，真实后端按 fileId 取音频。

@@ -1,4 +1,4 @@
-# KNote backend 完整依赖锁（第七阶段）
+# ApocNote backend 完整依赖锁（第七阶段）
 # 生成基准：Python 3.12.13，实际通过全部后端测试的环境
 # 安装：python -m pip install -r requirements.lock
 # requirements.txt 保留范围约束，供升级依赖时参考；修改后请重新生成此文件。

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """本地大模型模拟端点（只用于联调 / 验收，不属于业务代码）。
 
-它的作用：在没有真实 DASHSCOPE_API_KEY / DEEPSEEK_API_KEY 时，仍然能让 KNote 后端跑
+它的作用：在没有真实 DASHSCOPE_API_KEY / DEEPSEEK_API_KEY 时，仍然能让 ApocNote 后端跑
 **完整的生产代码路径**——真实的 uvicorn 进程、真实的 httpx 网络请求、真实的 JSON 解析、
 Pydantic 校验、SQLite 落库。被模拟的只有「模型返回什么内容」这一件事，
 后端代码里没有任何 Mock 分支。

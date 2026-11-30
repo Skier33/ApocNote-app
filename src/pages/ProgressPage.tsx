@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   FileAudio,
+  FileVideo,
   Info,
   Loader2,
   RotateCcw,
@@ -34,6 +35,8 @@ export function ProgressPage() {
   const [logVisible, setLogVisible] = useState(true)
   const logRef = useRef<HTMLDivElement>(null)
   const real = !usingMockApi
+  const isVideo = job?.file?.kind === 'video'
+  const mediaLabel = isVideo ? '视频' : '音频'
   const jobId = progress.jobId ?? job?.jobId
 
   // 进入页面即开始生成；StrictMode 下只跑一次
@@ -68,7 +71,7 @@ export function ProgressPage() {
         </span>
         <h1 className="mt-4 text-[20px] font-semibold text-ink-900">没有正在进行的任务</h1>
         <p className="mt-2 text-[13.5px] text-ink-500">
-          先上传一段课堂录音，再回到这里查看生成进度。
+          先上传一段课堂录音或视频，再回到这里查看生成进度。
         </p>
         <ButtonLink to="/upload" className="mt-5" icon={<ArrowRight size={16} />}>
           去上传课堂
@@ -102,10 +105,14 @@ export function ProgressPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-ink-900 sm:text-[26px]">
-            {real ? '正在处理课堂音频' : '正在生成学习笔记'}
+            {real ? `正在处理课堂${mediaLabel}` : '正在生成学习笔记'}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-500">
-            <FileAudio size={14} className="text-brand-600" />
+            {isVideo ? (
+              <FileVideo size={14} className="text-brand-600" />
+            ) : (
+              <FileAudio size={14} className="text-brand-600" />
+            )}
             <span className="font-medium text-ink-700">{job.file?.name}</span>
             <span className="text-ink-300">·</span>
             <span>{formatBytes(job.file?.size ?? 0)}</span>
@@ -201,7 +208,7 @@ export function ProgressPage() {
                 {progress.status === 'error' ? (
                   real ? (
                     <ButtonLink to="/upload" icon={<RotateCcw size={15} />}>
-                      重新上传音频
+                      重新上传{mediaLabel}
                     </ButtonLink>
                   ) : (
                     <Button icon={<RotateCcw size={15} />} onClick={() => void run(job)}>

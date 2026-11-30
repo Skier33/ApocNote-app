@@ -159,3 +159,5 @@ def section_coverage(note: ClassNote) -> dict[str, int]:
     for block in blocks:
         counts[block.type] = counts.get(block.type, 0) + 1
     return counts
+
+# vvvvoyager and Skier

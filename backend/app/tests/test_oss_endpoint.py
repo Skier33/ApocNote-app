@@ -37,8 +37,8 @@ def _settings(endpoint: str, bucket: str, region: str = "cn-beijing") -> Setting
     ("endpoint", "region"),
     [
         ("https://oss-cn-beijing.aliyuncs.com", "cn-beijing"),
-        ("https://knote-2026.oss-cn-beijing.aliyuncs.com", "cn-beijing"),
-        ("http://knote-private.oss-cn-beijing-internal.aliyuncs.com", "cn-beijing"),
+        ("https://apocnote-2026.oss-cn-beijing.aliyuncs.com", "cn-beijing"),
+        ("http://apocnote-private.oss-cn-beijing-internal.aliyuncs.com", "cn-beijing"),
         ("oss-cn-beijing.aliyuncs.com", "cn-beijing"),
         ("https://OSS-CN-BEIJING.aliyuncs.com", "CN-BEIJING"),
     ],
@@ -52,8 +52,8 @@ def test_beijing_endpoints_are_accepted(endpoint: str, region: str) -> None:
     "endpoint",
     [
         "https://oss-cn-shanghai.aliyuncs.com",
-        "https://knote-2026.oss-cn-shanghai.aliyuncs.com",
-        "https://knote-2026.oss-cn-shanghai-internal.aliyuncs.com",
+        "https://apocnote-2026.oss-cn-shanghai.aliyuncs.com",
+        "https://apocnote-2026.oss-cn-shanghai-internal.aliyuncs.com",
     ],
 )
 def test_shanghai_endpoint_is_rejected_for_beijing_region(endpoint: str) -> None:
@@ -68,7 +68,7 @@ def test_bucket_domain_is_not_misclassified() -> None:
     from scripts.live_check_phase4 import _region_matches_endpoint
 
     settings = Settings(
-        oss_endpoint="https://knote-2026.oss-cn-beijing.aliyuncs.com",
+        oss_endpoint="https://apocnote-2026.oss-cn-beijing.aliyuncs.com",
         oss_region="cn-beijing",
     )
     assert _region_matches_endpoint(settings) == (True, "")
@@ -78,7 +78,7 @@ def test_live_check_rejects_shanghai_endpoint() -> None:
     from scripts.live_check_phase4 import _region_matches_endpoint
 
     settings = Settings(
-        oss_endpoint="https://knote-2026.oss-cn-shanghai.aliyuncs.com",
+        oss_endpoint="https://apocnote-2026.oss-cn-shanghai.aliyuncs.com",
         oss_region="cn-beijing",
     )
     ok, reason = _region_matches_endpoint(settings)
@@ -115,49 +115,49 @@ def test_non_aliyun_lookalike_domain_is_not_treated_as_oss() -> None:
     ],
 )
 def test_normalize_keeps_standard_region_endpoint(endpoint: str, expected: str) -> None:
-    assert normalize_oss_endpoint(endpoint, "knote-2026") == expected
+    assert normalize_oss_endpoint(endpoint, "apocnote-2026") == expected
 
 
 @pytest.mark.parametrize(
     ("endpoint", "expected"),
     [
         (
-            "https://knote-2026.oss-cn-beijing.aliyuncs.com",
+            "https://apocnote-2026.oss-cn-beijing.aliyuncs.com",
             "https://oss-cn-beijing.aliyuncs.com",
         ),
         (
-            "http://knote-2026.oss-cn-beijing-internal.aliyuncs.com",
+            "http://apocnote-2026.oss-cn-beijing-internal.aliyuncs.com",
             "http://oss-cn-beijing-internal.aliyuncs.com",
         ),
         (
-            "knote-2026.oss-cn-beijing.aliyuncs.com",
+            "apocnote-2026.oss-cn-beijing.aliyuncs.com",
             "https://oss-cn-beijing.aliyuncs.com",
         ),
         (
-            "https://KNOTE-2026.OSS-CN-BEIJING.ALIYUNCS.COM",
+            "https://APOCNOTE-2026.OSS-CN-BEIJING.ALIYUNCS.COM",
             "https://oss-cn-beijing.aliyuncs.com",
         ),
     ],
 )
 def test_normalize_strips_matching_bucket_prefix(endpoint: str, expected: str) -> None:
-    assert normalize_oss_endpoint(endpoint, "knote-2026") == expected
+    assert normalize_oss_endpoint(endpoint, "apocnote-2026") == expected
 
 
 def test_normalize_rejects_mismatched_bucket_prefix() -> None:
     with pytest.raises(ValueError, match="OSS_BUCKET"):
         normalize_oss_endpoint(
             "https://other-bucket.oss-cn-beijing.aliyuncs.com",
-            "knote-2026",
+            "apocnote-2026",
         )
 
 
 def test_normalize_leaves_custom_domain_unchanged() -> None:
     assert (
-        normalize_oss_endpoint("https://files.example.com", "knote-2026")
+        normalize_oss_endpoint("https://files.example.com", "apocnote-2026")
         == "https://files.example.com"
     )
     assert (
-        normalize_oss_endpoint("https://oss-cn-beijing.aliyuncs.com.evil.test", "knote-2026")
+        normalize_oss_endpoint("https://oss-cn-beijing.aliyuncs.com.evil.test", "apocnote-2026")
         == "https://oss-cn-beijing.aliyuncs.com.evil.test"
     )
 
@@ -166,49 +166,49 @@ def test_normalize_leaves_custom_domain_unchanged() -> None:
 
 
 def test_sdk_url_for_standard_endpoint_has_single_bucket() -> None:
-    bucket = OssService(_settings("https://oss-cn-beijing.aliyuncs.com", "knote-2026"))._get_bucket()
-    url = bucket._make_url("knote-2026", "knote/asr/probe.wav")
+    bucket = OssService(_settings("https://oss-cn-beijing.aliyuncs.com", "apocnote-2026"))._get_bucket()
+    url = bucket._make_url("apocnote-2026", "apocnote/asr/probe.wav")
     parsed = urlparse(url)
 
     assert parsed.scheme == "https"
-    assert parsed.hostname == "knote-2026.oss-cn-beijing.aliyuncs.com"
-    assert "knote-2026.knote-2026" not in url
+    assert parsed.hostname == "apocnote-2026.oss-cn-beijing.aliyuncs.com"
+    assert "apocnote-2026.apocnote-2026" not in url
 
 
 def test_sdk_url_for_bucket_domain_has_no_double_bucket() -> None:
     """P0 回归：Bucket 三级域名交给 oss2 后不能再拼一次 Bucket。"""
     bucket = OssService(
-        _settings("https://knote-2026.oss-cn-beijing.aliyuncs.com", "knote-2026")
+        _settings("https://apocnote-2026.oss-cn-beijing.aliyuncs.com", "apocnote-2026")
     )._get_bucket()
-    url = bucket._make_url("knote-2026", "knote/asr/probe.wav")
+    url = bucket._make_url("apocnote-2026", "apocnote/asr/probe.wav")
     parsed = urlparse(url)
 
-    assert parsed.hostname == "knote-2026.oss-cn-beijing.aliyuncs.com"
-    assert "knote-2026.knote-2026" not in url
+    assert parsed.hostname == "apocnote-2026.oss-cn-beijing.aliyuncs.com"
+    assert "apocnote-2026.apocnote-2026" not in url
 
 
 def test_sdk_url_for_internal_bucket_domain_preserves_http_and_host() -> None:
     bucket = OssService(
-        _settings("http://knote-2026.oss-cn-beijing-internal.aliyuncs.com", "knote-2026")
+        _settings("http://apocnote-2026.oss-cn-beijing-internal.aliyuncs.com", "apocnote-2026")
     )._get_bucket()
-    url = bucket._make_url("knote-2026", "knote/asr/probe.wav")
+    url = bucket._make_url("apocnote-2026", "apocnote/asr/probe.wav")
     parsed = urlparse(url)
 
     assert parsed.scheme == "http"
-    assert parsed.hostname == "knote-2026.oss-cn-beijing-internal.aliyuncs.com"
-    assert "knote-2026.knote-2026" not in url
+    assert parsed.hostname == "apocnote-2026.oss-cn-beijing-internal.aliyuncs.com"
+    assert "apocnote-2026.apocnote-2026" not in url
 
 
 def test_sdk_bucket_rejects_mismatched_bucket_prefix() -> None:
     service = OssService(
-        _settings("https://other-bucket.oss-cn-beijing.aliyuncs.com", "knote-2026")
+        _settings("https://other-bucket.oss-cn-beijing.aliyuncs.com", "apocnote-2026")
     )
     with pytest.raises(ValueError, match="不一致"):
         service._get_bucket()
 
 
 def test_sdk_bucket_rejects_region_mismatch() -> None:
-    service = OssService(_settings("https://oss-cn-shanghai.aliyuncs.com", "knote-2026"))
+    service = OssService(_settings("https://oss-cn-shanghai.aliyuncs.com", "apocnote-2026"))
     with pytest.raises(ValueError, match="cn-shanghai"):
         service._get_bucket()
 
@@ -217,13 +217,13 @@ def test_live_check_anonymous_url_uses_sdk_make_url() -> None:
     from scripts.live_check_phase4 import _anonymous_object_url
 
     bucket = OssService(
-        _settings("https://knote-2026.oss-cn-beijing.aliyuncs.com", "knote-2026")
+        _settings("https://apocnote-2026.oss-cn-beijing.aliyuncs.com", "apocnote-2026")
     )._get_bucket()
-    url = _anonymous_object_url(bucket, "knote-2026", "knote/asr/probe.wav")
+    url = _anonymous_object_url(bucket, "apocnote-2026", "apocnote/asr/probe.wav")
     parsed = urlparse(url)
 
-    assert parsed.hostname == "knote-2026.oss-cn-beijing.aliyuncs.com"
-    assert "knote-2026.knote-2026" not in url
+    assert parsed.hostname == "apocnote-2026.oss-cn-beijing.aliyuncs.com"
+    assert "apocnote-2026.apocnote-2026" not in url
 
 
 def test_live_check_anonymous_url_fake_bucket_contract() -> None:
@@ -239,8 +239,8 @@ def test_live_check_anonymous_url_fake_bucket_contract() -> None:
             return f"https://{bucket_name}.oss-cn-beijing.aliyuncs.com/{key}"
 
     fake = FakeBucket()
-    url = _anonymous_object_url(fake, "knote-2026", "knote/asr/probe.wav")
+    url = _anonymous_object_url(fake, "apocnote-2026", "apocnote/asr/probe.wav")
 
-    assert fake.calls == [("knote-2026", "knote/asr/probe.wav", True)]
-    assert urlparse(url).hostname == "knote-2026.oss-cn-beijing.aliyuncs.com"
+    assert fake.calls == [("apocnote-2026", "apocnote/asr/probe.wav", True)]
+    assert urlparse(url).hostname == "apocnote-2026.oss-cn-beijing.aliyuncs.com"
 

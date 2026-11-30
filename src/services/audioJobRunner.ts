@@ -48,6 +48,7 @@ export interface AudioJobApi {
 /** 后端状态 → 前端五个阶段（0 upload | 1 transcribe | 2 analyze | 3 compose | 4 done） */
 const STAGE_BY_STATUS: Record<AudioJobStatus, number> = {
   uploaded: 0,
+  extracting_audio: 0,
   uploading_to_oss: 0,
   submitting_asr: 1,
   transcribing: 1,
@@ -86,7 +87,8 @@ export function progressFromAudioJob(job: AudioJob): AudioProgressView {
 }
 
 const STATUS_LOG: Record<AudioJobStatus, string> = {
-  uploaded: '任务已入库，等待上传音频',
+  uploaded: '任务已入库，等待处理',
+  extracting_audio: '正在用 FFmpeg 提取视频音轨（仅提取声音，不解析画面）…',
   uploading_to_oss: '正在把音频上传到私有 OSS…',
   submitting_asr: '上传完成，正在提交 Paraformer 转写任务…',
   transcribing: 'Paraformer 正在识别课堂语音（服务端异步任务）…',
@@ -99,6 +101,7 @@ const STATUS_LOG: Record<AudioJobStatus, string> = {
 /** 后端原始状态 → 面向用户的中文阶段（真实模式进度页据此区分「课堂题目提取中」） */
 const STATUS_LABEL: Record<AudioJobStatus, string> = {
   uploaded: '音频上传中',
+  extracting_audio: '视频音轨提取中',
   uploading_to_oss: '音频上传中',
   submitting_asr: '语音识别中',
   transcribing: '语音识别中',
@@ -152,8 +155,8 @@ export function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> 
 
 function jobFailure(job: AudioJob): ApiError {
   const code = job.errorCode || 'job_failed'
-  const reason = job.errorMessage || job.error || '音频任务失败，后端未提供具体原因'
-  return new ApiError(`音频任务失败（${code}）：${reason}`, {
+  const reason = job.errorMessage || job.error || '音视频任务失败，后端未提供具体原因'
+  return new ApiError(`音视频任务失败（${code}）：${reason}`, {
     status: 0,
     code,
     details: { jobId: job.jobId, status: job.status },
@@ -301,7 +304,8 @@ export async function runAudioJob(options: RunAudioJobOptions): Promise<ClassNot
 
   let jobId = job.jobId
   if (!jobId) {
-    log('正在提交音频任务（上传私有 OSS → 提交 Paraformer）…')
+    const mediaLabel = job.file?.kind === 'video' ? '视频' : '音频'
+    log(`正在提交${mediaLabel}任务（上传私有 OSS → 提交 Paraformer）…`)
     const created = await api.submitAudioJob(job.file, { courseName: job.courseName })
     jobId = created.jobId
     options.onJobId?.(jobId)

@@ -17,7 +17,7 @@
     - 出站：走 app.services.ai_client.build_ai_client()，且不注入 transport，
       与 POST /api/v1/notes/generate 用的是同一套请求构造、错误分类与代理逻辑；
     - 数据：笔记链路只写 backend/data/live_check.db 这块隔离库，
-      跑完默认删除，绝不碰正式的 data/knote.db。
+      跑完默认删除，绝不碰正式的 data/apocnote.db。
 
 本脚本刻意**不导入 pytest 里的任何 Mock 装置**，宁可自带一段手写课堂文本，
 也不给「用假数据冒充真实模型」留任何余地。
@@ -146,7 +146,7 @@ def minimal_real_call(conf: Settings) -> None:
             return await client.complete_json(
                 [
                     {"role": "system", "content": "你是连接自检程序，只输出 JSON 对象。"},
-                    {"role": "user", "content": '返回 {"pong":"KNote"}，不要任何解释。'},
+                    {"role": "user", "content": '返回 {"pong":"ApocNote"}，不要任何解释。'},
                 ]
             )
         finally:
@@ -236,8 +236,8 @@ def note_flow(conf: Settings, keep_db: bool) -> None:
             "404",
             missing.text[:200],
         )
-        job_id = response.headers.get("X-KNote-Job-Id")
-        check(bool(job_id), "任务号", "响应头缺少 X-KNote-Job-Id")
+        job_id = response.headers.get("X-ApocNote-Job-Id")
+        check(bool(job_id), "任务号", "响应头缺少 X-ApocNote-Job-Id")
         job = http.get(f"/api/v1/jobs/{job_id}")
         check(job.status_code == 200, "任务状态", job.text[:200])
         view = job.json()
@@ -252,11 +252,11 @@ def note_flow(conf: Settings, keep_db: bool) -> None:
         LIVE_DB.unlink()
         print(f"[ok] 已删除隔离库 {LIVE_DB}")
     else:
-        print(f"[info] 隔离库保留在 {LIVE_DB}（正式库 data/knote.db 全程未被读写）")
+        print(f"[info] 隔离库保留在 {LIVE_DB}（正式库 data/apocnote.db 全程未被读写）")
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="KNote 真实大模型验证（不写正式笔记）")
+    parser = argparse.ArgumentParser(description="ApocNote 真实大模型验证（不写正式笔记）")
     parser.add_argument("--keep-db", action="store_true", help=f"保留隔离库 {LIVE_DB}")
     parser.add_argument("--skip-note-flow", action="store_true", help="只发一次最小请求，不跑生成链路（省额度）")
     args = parser.parse_args()
@@ -290,7 +290,7 @@ def main() -> int:
         print("REAL_AI_TEST=FAILED")
         return 1
     finally:
-        # 失败中途退出也要把隔离库清掉，正式库 data/knote.db 从头到尾没被打开过
+        # 失败中途退出也要把隔离库清掉，正式库 data/apocnote.db 从头到尾没被打开过
         if not args.keep_db and LIVE_DB.exists():
             LIVE_DB.unlink()
 

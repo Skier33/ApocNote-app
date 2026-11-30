@@ -119,8 +119,8 @@ export function HomePage() {
           </h1>
           <p className="mt-2 max-w-xl text-[13.5px] leading-6 text-ink-500">
             {real
-              ? `把课堂录音交给 KNote：音频上传到私有 OSS，由 Paraformer 转写，再由 ${aiName} 整理成可复习的结构化笔记与课堂题目。`
-              : '当前为 Mock 演示模式，页面使用本地模拟数据，不会上传音频或调用真实云端；配置后端后可切换到真实模式。'}
+              ? `把课堂录音或视频交给 ApocNote：音频上传到私有 OSS，视频先由 FFmpeg 提取音轨，再由 Paraformer 转写并由 ${aiName} 整理成可复习的结构化笔记与课堂题目。`
+              : '当前为 Mock 演示模式，页面使用本地模拟数据，不会上传音频 / 视频或调用真实云端；配置后端后可切换到真实模式。'}
           </p>
         </div>
         <ButtonLink to="/upload" size="lg" icon={<UploadCloud size={18} />} className="shrink-0">
@@ -147,7 +147,7 @@ export function HomePage() {
         />
         <StatCard
           icon={<Clock4 size={18} />}
-          label="课堂录音时长"
+          label="课堂音视频时长"
           value={stats.hours}
           unit="小时"
           tone="emerald"
@@ -189,7 +189,7 @@ export function HomePage() {
             <EmptyState
               icon={<Sparkles size={22} />}
               title="还没有笔记"
-              desc="上传一段课堂录音，KNote 会自动整理成结构化笔记。"
+              desc="上传一段课堂录音或视频，ApocNote 会自动整理成结构化笔记。"
               action={
                 <ButtonLink to="/upload" icon={<UploadCloud size={16} />}>
                   上传第一节课
@@ -265,7 +265,7 @@ export function HomePage() {
               </ul>
             ) : (
               <p className="mt-3 rounded-lg bg-ink-50/70 px-3 py-4 text-[12.5px] leading-6 text-ink-500">
-                还没有课程。上传一节课后，KNote 会按课程名自动归档。
+                还没有课程。上传一节课后，ApocNote 会按课程名自动归档。
               </p>
             )}
           </Card>

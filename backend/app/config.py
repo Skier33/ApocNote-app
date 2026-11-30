@@ -22,7 +22,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # backend/ 目录：.env、SQLite 数据文件都相对它放置
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_DB_PATH = BACKEND_DIR / "data" / "knote.db"
+DEFAULT_DB_PATH = BACKEND_DIR / "data" / "apocnote.db"
 
 # 与 DeepSeek 官方文档核对过的默认值（2026-11）：
 #   base_url: https://api.deepseek.com（OpenAI 兼容端点 /chat/completions）
@@ -106,7 +106,7 @@ class Settings(BaseSettings):
     )
 
     # ---------------- 服务 ----------------
-    app_name: str = "KNote Backend"
+    app_name: str = "ApocNote Backend"
     app_version: str = "0.4.0"
     api_prefix: str = "/api/v1"
     host: str = "0.0.0.0"
@@ -115,7 +115,7 @@ class Settings(BaseSettings):
     cors_origins: Annotated[List[str], NoDecode] = list(DEFAULT_CORS_ORIGINS)
 
     # ---------------- 存储 ----------------
-    # 默认落在 backend/data/knote.db（已被 .gitignore 排除，不要提交）
+    # 默认落在 backend/data/apocnote.db（已被 .gitignore 排除，不要提交）
     database_url: str = f"sqlite:///{DEFAULT_DB_PATH}"
 
     # ---------------- AI 提供商 ----------------
@@ -176,6 +176,13 @@ class Settings(BaseSettings):
     paraformer_diarization_enabled: bool = True
     paraformer_speaker_count: Optional[int] = Field(default=None, ge=2, le=100)
 
+    # ---------------- 视频转音频（FFmpeg，可选依赖） ----------------
+    # 只做音轨提取，不做画面理解 / OCR。FFmpeg 是系统依赖，pip 不会自动安装。
+    ffmpeg_path: str = "ffmpeg"
+    video_max_file_mb: int = Field(default=1024, ge=1, le=4096)
+    video_max_duration_seconds: int = Field(default=4 * 60 * 60, ge=60, le=12 * 60 * 60)
+    video_ffmpeg_timeout_seconds: float = Field(default=600.0, ge=30, le=3600)
+
     # 送进模型的转录文本上限，超出则截断并在日志里说明
     max_transcript_chars: int = 24000
     log_level: str = "INFO"
@@ -196,7 +203,7 @@ class Settings(BaseSettings):
         text = str(value or "").strip() or BAILIAN_REGION
         if text != BAILIAN_REGION:
             raise ValueError(
-                "KNote 的 Paraformer 只支持华北2（北京）cn-beijing。"
+                "ApocNote 的 Paraformer 只支持华北2（北京）cn-beijing。"
                 "请把 BAILIAN_REGION 设为 cn-beijing，并使用该地域的百炼 API Key 与业务空间。"
             )
         return BAILIAN_REGION
@@ -306,6 +313,19 @@ class Settings(BaseSettings):
 
     def bailian_key_fingerprint(self) -> Optional[str]:
         return _fingerprint(self.bailian_api_key)
+
+    # ---------------- 视频转音频 ----------------
+
+    @property
+    def video_max_file_bytes(self) -> int:
+        return self.video_max_file_mb * 1024 * 1024
+
+    @property
+    def video_tools_available(self) -> bool:
+        """视频入口要求 FFmpeg 与 ffprobe 同时可用；音频入口不依赖它们。"""
+        from .services.video_service import video_tools_available
+
+        return video_tools_available(self.ffmpeg_path)
 
     # ---------------- 当前生效的提供商 ----------------
 

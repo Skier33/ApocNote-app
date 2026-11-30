@@ -22,6 +22,7 @@ from ..models.schemas import JobView, TranscribeResult
 
 # 任务状态（与 JobRecord.status 注释、前端 JobStatus 保持一致）
 STATUS_UPLOADED = "uploaded"
+STATUS_EXTRACTING_AUDIO = "extracting_audio"
 STATUS_UPLOADING = "uploading_to_oss"
 STATUS_SUBMITTING = "submitting_asr"
 STATUS_TRANSCRIBING = "transcribing"
@@ -32,6 +33,7 @@ STATUS_FAILED = "failed"
 
 IN_FLIGHT_STATUSES = (
     STATUS_UPLOADED,
+    STATUS_EXTRACTING_AUDIO,
     STATUS_UPLOADING,
     STATUS_SUBMITTING,
     STATUS_TRANSCRIBING,
@@ -43,6 +45,7 @@ TERMINAL_STATUSES = (STATUS_COMPLETED, STATUS_FAILED)
 # 状态 → 前端五个阶段索引（0 upload | 1 transcribe | 2 analyze | 3 compose | 4 done）
 _STAGE_INDEX = {
     STATUS_UPLOADED: 0,
+    STATUS_EXTRACTING_AUDIO: 0,
     STATUS_UPLOADING: 0,
     STATUS_SUBMITTING: 1,
     STATUS_TRANSCRIBING: 1,
@@ -203,7 +206,7 @@ def recover_inflight_jobs(session: Session, reason: str = "server_restarted") ->
         return 0
     message = (
         "服务重启时任务尚未完成，后台处理已中断，无法自动恢复；"
-        "请重新上传音频并生成（本次未产生示例数据）。"
+        "请重新上传音频 / 视频并生成（本次未产生示例数据）。"
     )
     now = now_ms()
     for record in rows:
@@ -232,6 +235,7 @@ __all__ = [
     "IN_FLIGHT_STATUSES",
     "STATUS_COMPLETED",
     "STATUS_EXTRACTING",
+    "STATUS_EXTRACTING_AUDIO",
     "STATUS_FAILED",
     "STATUS_GENERATING_NOTE",
     "STATUS_SUBMITTING",

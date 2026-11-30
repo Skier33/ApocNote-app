@@ -35,11 +35,11 @@ from ..services.errors import (
 )
 from ..services.quality import new_id
 
-logger = logging.getLogger("knote.asr.api")
+logger = logging.getLogger("apocnote.asr.api")
 
 router = APIRouter(tags=["asr"])
 
-# 与官方 Paraformer 支持的音频格式对齐；KNote 真实模式不接受视频。
+# 与官方 Paraformer 支持的音频格式对齐；ApocNote 真实模式不接受视频。
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac")
 _AUDIO_MIME_BY_EXT = {
     ".mp3": "audio/mpeg",
@@ -118,7 +118,7 @@ def _validate_audio(
 
 
 async def _save_upload(file: UploadFile, suffix: str, job_id: str) -> tuple[str, int]:
-    directory = Path(tempfile.gettempdir()) / "knote-asr"
+    directory = Path(tempfile.gettempdir()) / "apocnote-asr"
     directory.mkdir(parents=True, exist_ok=True)
     fd, path = tempfile.mkstemp(prefix=f"{job_id}-", suffix=suffix, dir=directory)
     written = 0

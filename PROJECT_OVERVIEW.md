@@ -1,19 +1,21 @@
-# KNote 项目概览
+# ApocNote（启示录-课迹）项目概览
+
+> 原名 KNote（课迹），2026-11-29 起更名为 ApocNote（启示录-课迹）。历史报告与历史压缩包保留原名。
 
 > 比赛提交版 · 2026-11  
-> 一句话：KNote 把课堂录音变成可信、可编辑、可打印的结构化笔记，并在真实云端链路上完成转写、整理、课堂题目识别与持久化。
+> 一句话：ApocNote 把课堂录音变成可信、可编辑、可打印的结构化笔记，并在真实云端链路上完成转写、整理、课堂题目识别与持久化。
 
 ---
 
-##1. 项目定位
+## 1. 项目定位
 
-KNote（课迹）是一个面向大学生的课堂笔记工具。用户上传一段课堂录音，系统完成：
+ApocNote（启示录-课迹）是一个面向大学生的课堂笔记工具。用户上传一段课堂录音，系统完成：
 
 ```
 音频 → 私有 OSS → Paraformer 转写 → 大模型结构化整理 → 课堂题目识别 → 阅读 / 编辑 / 导出 PDF
 ```
 
-与常见的「录音转文字」不同，KNote 的目标不是堆一段逐字稿，而是输出**能复习的知识结构**：摘要、章节、知识点、公式、例题、易错点，以及带时间点与原文依据的课堂题目。
+与常见的「录音转文字」不同，ApocNote 的目标不是堆一段逐字稿，而是输出**能复习的知识结构**：摘要、章节、知识点、公式、例题、易错点，以及带时间点与原文依据的课堂题目。
 
 ---
 
@@ -25,7 +27,7 @@ KNote（课迹）是一个面向大学生的课堂笔记工具。用户上传一
 2. **结构缺失**：转写文本没有章节、公式、例题的层次，学生很难定位重点。
 3. **可信度不足**：如果 AI 为了「好看」补写内容或编造题目，笔记会误导复习。
 
-KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时，界面展示空状态；课堂没有讲题时，题目数量就是 0，并解释原因。
+ApocNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时，界面展示空状态；课堂没有讲题时，题目数量就是 0，并解释原因。
 
 ---
 
@@ -44,7 +46,7 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 
 | 模块 | 能力 |
 | --- | --- |
-| 上传 | 音频格式与大小校验、时长探测、课程/风格/详略设置、提交锁防重复 |
+| 上传 | 音频 / 视频双入口、格式与大小校验、时长探测、课程/风格/详略设置、提交锁防重复 |
 | 真实任务 | 上传私有 OSS、提交 Paraformer、轮询状态、失败重试、刷新恢复 |
 | 笔记 | 摘要、章节、知识点、公式、例题、易错点、目录跳转、四种样式/两种详略 |
 | 课堂题目 | 从真实转录识别、时间点、原文依据、置信度与「需核对」标记、0 题诚实展示 |
@@ -61,9 +63,9 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 ```
 ① 首页 / 选择上传
         ↓
-② 选择音频 + 课程 + 风格
+② 选择音频 / 视频 + 课程 + 风格
         ↓
-③ POST /api/v1/asr  →  返回 job_id
+③ POST /api/v1/asr（视频走 /api/v1/asr/video，FFmpeg 提取音轨）→ 返回 job_id
         ↓
 ④ 进度页轮询 GET /api/v1/jobs/{job_id}（2.5s）
         ↓
@@ -79,6 +81,7 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 关键设计：
 
 - **单一 job_id** 贯穿 OSS → ASR → 笔记 → 题目，刷新页面后仍能恢复同一条任务。
+- 视频只提取音轨（FFmpeg → 16kHz 单声道 WAV），复用音频链路；服务端先用 ffprobe 取得有效时长，探测失败 / 超时 / NaN / 非正数一律拒绝，绝不以 0 秒放行；不做画面理解 / OCR / PPT 识别，也不解析 Bilibili。
 - **笔记生成幂等**：同一 job 重复请求会复用已生成笔记，不重复消耗模型额度。
 - **题目只从转录来**：前端识别器以 `TranscribeResult` 为唯一输入，模型或规则都不能脱离原文补题。
 
@@ -92,7 +95,7 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 - React Router 7
 - Tailwind CSS 4
 - Vitest 5 + oxlint
-- LocalStorage 命名空间：`knote.v1.*`
+- LocalStorage 命名空间：`apocnote.v1.*`
 - 侧边栏 / 首页读取 `/api/v1/health` 动态显示当前 AI 提供商与配置状态；Mock 模式不请求 `/health`
 
 ### 后端
@@ -102,6 +105,7 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 - SQLAlchemy 2 + SQLite
 - httpx（模型与云端 REST 调用）
 - oss2（私有 OSS）
+- FFmpeg / ffprobe（系统依赖，仅视频音轨提取；缺失时视频入口明确 503，音频不受影响）
 - OSS Bucket 三级域名统一归一化为地域 Endpoint，避免 oss2 双 Bucket URL
 - pytest
 
@@ -116,7 +120,7 @@ KNote 的取舍是：**宁可少，不可假**。没有识别到明确内容时�
 ### 目录结构（核心）
 
 ```
-knote/
+ApocNote/
 ├── src/                     # React 前端
 │   ├── pages/               # 首页 / 上传 / 进度 / 阅读 / 课程 / 题库
 │   ├── services/            # AI 服务、任务轮询、存储、题目识别、导出
@@ -127,7 +131,7 @@ knote/
 │   │   ├── routers/         # health / asr / jobs / notes
 │   │   ├── services/        # AI 客户端、OSS、Paraformer、任务、质量校验
 │   │   ├── models/          # Pydantic 契约 + SQLAlchemy 表
-│   │   └── tests/           # 223 项 pytest
+│   │   └── tests/           # 280 项 pytest（277 passed / 3 skipped）
 │   └── scripts/             # 真实云端验收脚本
 ├── DEMO_GUIDE.md
 ├── PROJECT_OVERVIEW.md
@@ -179,7 +183,7 @@ knote/
 
 ## 9. 课堂题目识别原则
 
-课堂题目是本项目最容易「为了演示而造假」的部分，KNote 的规则是：
+课堂题目是本项目最容易「为了演示而造假」的部分，ApocNote 的规则是：
 
 1. **唯一依据是转录**：`extractQuestionsFromTranscript` 只接受真实 `TranscribeResult`。
 2. **必须有原文依据**：每道题保留 `evidence` 与 `source_time`，方便回听核对。
@@ -195,14 +199,14 @@ knote/
 
 - `notes` 表：完整笔记 JSON、课程、标题、更新时间等。
 - `jobs` 表：任务状态、阶段、进度、转写结果、笔记关联、错误信息。
-- 默认路径：`backend/data/knote.db`（不随提交包分发）。
+- 默认路径：`backend/data/apocnote.db`（不随提交包分发）。
 
 ### 前端 LocalStorage
 
-- `knote.v1.notes`：本机笔记缓存（用于阅读与刷新恢复）。
-- `knote.v1.questions`：Mock 练习题库。
-- `knote.v1.job`：待恢复任务（含真实 `jobId`）。
-- `knote.v1.settings`：风格 / 详略偏好。
+- `apocnote.v1.notes`：本机笔记缓存（用于阅读与刷新恢复）。
+- `apocnote.v1.questions`：Mock 练习题库。
+- `apocnote.v1.job`：待恢复任务（含真实 `jobId`）。
+- `apocnote.v1.settings`：风格 / 详略偏好。
 
 ### 恢复能力
 
@@ -234,16 +238,16 @@ knote/
 
 | 层级 | 内容 | 结果 |
 | --- | --- | --- |
-| 后端单元 / 集成 | 契约、生成、失败路径、DeepSeek、持久化、PATCH、health、配置 / CORS、OSS Endpoint 归一化与 SDK URL、ASR、幂等、重启恢复 | 223 passed |
-| 前端单元 | AI 服务、HTTP 服务、文件校验、任务轮询、题目识别、状态标签、后端健康状态、存储隔离、ErrorBoundary | 108 passed |
+| 后端单元 / 集成 | 契约、生成、失败路径、DeepSeek、持久化、PATCH、health、配置 / CORS、OSS Endpoint 归一化与 SDK URL、ASR、幂等、重启恢复、视频 ffprobe 探测、音轨提取、取消与清理、全局异常 / health 脱敏 | 277 passed / 3 skipped |
+| 前端单元 | AI 服务、HTTP 服务、文件校验、任务轮询、题目识别、状态标签、后端健康状态、存储隔离、ErrorBoundary、PDF 导出 | 126 passed |
 | 类型检查 | `npx tsc -b` | 通过 |
 | Lint | `npm run lint` | 0 warnings / 0 errors |
-| 构建 | `npm run build` | 通过（单 chunk 550.61 kB，有体积提示） |
-| 真实云端 | OSS / Paraformer / DeepSeek / 真实 E2E | Phase 5 全部 PASSED |
-| 失败路径 | 格式错误、上传失败、ASR 失败、模型失败、停止轮询 | Phase 5 PASSED |
-| Mock E2E | 浏览器全流程 | Phase 5 PASSED |
+| 构建 | `npm run build` | 通过（单 chunk 555.51 kB，有体积提示） |
+| 真实云端 | OSS / Paraformer / DeepSeek / 真实 E2E | Phase 5 历史记录为 PASSED；Final 环境无云端凭据，未重新执行 |
+| 失败路径 | 格式错误、上传失败、ASR 失败、模型失败、停止轮询 | Phase 5 历史记录 PASSED |
+| Mock E2E | 浏览器全流程 | Phase 5 历史记录 PASSED；Final 阶段以自动化测试复核 |
 
-Final 阶段的最终回归结果见 `PHASE_FINAL_REPORT.md`。
+Final 阶段的最终回归结果见 `FINAL_ACCEPTANCE_REPORT.md`；更早的 OSS / SDK 修复记录见 `PHASE_FINAL_REPORT.md`。
 
 ---
 
@@ -255,7 +259,7 @@ Final 阶段的最终回归结果见 `PHASE_FINAL_REPORT.md`。
 - 支付、订阅、额度计费
 - Redis / Celery / 消息队列
 - SSE / WebSocket 进度推送
-- 视频转写、FFmpeg、Bilibili 解析
+- 视频画面理解、OCR、PPT 识别、Bilibili 解析（当前只做音轨提取）
 - 课堂题目规则引擎的 Python 移植
 - 云端删除笔记（当前删除仅移除本机列表）
 
@@ -264,7 +268,8 @@ Final 阶段的最终回归结果见 `PHASE_FINAL_REPORT.md`。
 - 真实任务依赖外部云服务，现场演示受网络与额度影响；Mock 仅作为明确标注的备用演示。
 - 前端笔记列表以本机缓存为主；跨浏览器查看后端已有笔记需要直接访问笔记 URL，列表同步留待后续版本。
 - 大模型的整理质量与音频清晰度、课程结构相关；低质量输入会触发校验失败或产出较少内容。
-- 单文件上限 2GB / 12 小时，超长课堂需要拆分。
+- 音频单文件上限 2GB / 12 小时；视频入口默认 1GB / 4 小时，且只提取第一条音轨。无音轨视频会明确失败，不会伪造转写。
+- 视频需要部署环境安装 FFmpeg / ffprobe；缺失时视频入口分别返回 503 `ffmpeg_not_available` / `ffprobe_not_available`，探测失败返回 422 `video_probe_failed`，音频入口不受影响。
 
 ### 下一步
 

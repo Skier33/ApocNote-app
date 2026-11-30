@@ -32,7 +32,7 @@ export function ErrorFallback() {
       className="grid min-h-screen place-items-center bg-canvas px-4 py-10 text-ink-800"
     >
       <div className="w-full max-w-md rounded-2xl border border-ink-200 bg-white p-8 text-center shadow-card">
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-brand-600 uppercase">KNote</p>
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-brand-600 uppercase">ApocNote</p>
         <h1 className="mt-3 text-[22px] font-semibold tracking-tight text-ink-900">
           {ERROR_FALLBACK_TITLE}
         </h1>
@@ -59,7 +59,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     // 只记录错误对象与组件栈，不输出 localStorage、笔记内容或密钥
-    console.error('[KNote] 页面渲染异常', error, info.componentStack)
+    console.error('[ApocNote] 页面渲染异常', error, info.componentStack)
   }
 
   render(): ReactNode {

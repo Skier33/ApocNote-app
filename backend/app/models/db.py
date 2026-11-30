@@ -53,7 +53,7 @@ class JobRecord(Base):
 
     job_id: Mapped[str] = mapped_column(Text, primary_key=True)
     kind: Mapped[str] = mapped_column(Text, default="asr_note")
-    # uploaded / uploading_to_oss / submitting_asr / transcribing /
+    # uploaded / extracting_audio / uploading_to_oss / submitting_asr / transcribing /
     # generating_note / extracting_questions / completed / failed
     status: Mapped[str] = mapped_column(Text, default="uploaded")
     current_stage: Mapped[str] = mapped_column(Text, default="upload")

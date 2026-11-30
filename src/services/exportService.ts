@@ -13,11 +13,11 @@ export function exportNoteAsPdf(note: ClassNote): void {
     document.title = previous
     window.removeEventListener('afterprint', restore)
   }
-  document.title = `KNote_${note.courseName}_${note.title}`
+  document.title = `ApocNote_${note.courseName}_${note.title}`
   window.addEventListener('afterprint', restore)
   // 部分浏览器 print() 立即返回，兜底在下一帧恢复标题
   setTimeout(() => {
-    if (document.title.startsWith('KNote_')) restore()
+    if (document.title.startsWith('ApocNote_')) restore()
   }, 1200)
   window.print()
 }

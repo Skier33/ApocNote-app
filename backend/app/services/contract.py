@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-logger = logging.getLogger("knote.contract")
+logger = logging.getLogger("apocnote.contract")
 
 # 前端 `field?: T`（含 ClassNote 主体、各类 block、ClassQuestion、JobView）
 TS_OPTIONAL_FIELDS = frozenset(

@@ -25,7 +25,7 @@ from .errors import (
 )
 from .oss_service import OssClient, build_object_key, cleanup_object
 
-logger = logging.getLogger("knote.asr.pipeline")
+logger = logging.getLogger("apocnote.asr.pipeline")
 
 SleepFn = Callable[[float], Awaitable[None]]
 ClockFn = Callable[[], float]
@@ -135,7 +135,14 @@ async def run_asr_job(
         raise
     except Exception as exc:  # 兜底：绝不让后台异常悄悄结束
         logger.exception("ASR 任务未处理异常 job=%s", job_id)
-        _fail(db, job_id, "asr_internal_error", f"{type(exc).__name__}: {exc}", stage=stage)
+        # 异常原文可能带本地路径 / 上游响应，只写日志，任务里保存固定提示。
+        _fail(
+            db,
+            job_id,
+            "asr_internal_error",
+            "处理失败：服务内部错误，请稍后重试；如反复失败请重新上传。",
+            stage=stage,
+        )
     finally:
         # 临时文件一定删；OSS 临时音频尽力删，失败只记日志（不影响已完成的转写）
         try:

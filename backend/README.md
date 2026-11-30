@@ -1,12 +1,15 @@
-# KNote 后端（第三至第七阶段）
+# ApocNote（启示录-课迹）后端（第三至第七阶段 + 视频模块 MVP）
+
+> 原名 KNote（课迹），2026-11-29 起更名为 ApocNote（启示录-课迹）。
 
 FastAPI + Pydantic v2 + SQLAlchemy + SQLite + 阿里云百炼通义千问 / DeepSeek + 私有 OSS + 百炼 Paraformer（华北2 北京）。
 第三阶段完成：后端骨架、统一前后端契约、接入 Qwen、接入 DeepSeek、课堂文本 → 结构化笔记、结果存 SQLite、为前端接入留好接口。
 第四阶段完成：浏览器音频上传经 FastAPI 写入私有 OSS（后端中转，不是前端直传）、Paraformer 异步转写、真实 `TranscribeResult` 映射、单一 `job_id` 的持久化任务链、课堂题目回写与真实进度轮询。
 第五至第七阶段完成：真实云端闭环与失败恢复、Mock / 真实隔离、配置启动兼容、CORS / 局域网与依赖锁定。Final 阶段修复 OSS Bucket 三级域名归一化，确保 oss2 最终 URL 不出现双 Bucket。
+视频模块 MVP（Final 后增量）新增 `POST /api/v1/asr/video`：FFmpeg 只提取第一条音轨为单声道 16kHz PCM WAV，随后完全复用现有 OSS → Paraformer → 笔记链路。
 
 AI 提供商由 `AI_PROVIDER` 选择（`qwen` 默认 / `deepseek`），两个客户端同构，业务层只依赖 `AIClient` 协议。
-**不含**：MP4 / FFmpeg、Bilibili 解析、登录注册与权限、Redis / Celery、SSE 进度推送、任务取消、付费功能、新的 PDF 导出、把课堂题目规则引擎移植到 Python。
+**不含**：画面理解 / OCR / PPT 识别、Bilibili 解析、登录注册与权限、Redis / Celery、SSE 进度推送、任务取消、付费功能、新的 PDF 导出、把课堂题目规则引擎移植到 Python。
 
 ---
 
@@ -36,6 +39,7 @@ backend/
     │   ├── health.py         # GET /api/v1/health（含 ai / oss / asr 配置状态）
     │   ├── notes.py          # POST /notes/generate、GET/PATCH /notes/{id}、GET /notes
     │   ├── asr.py            # POST /api/v1/asr（multipart → OSS → 提交 Paraformer）
+    │   ├── video.py          # POST /api/v1/asr/video（视频 → FFmpeg 音轨 → 复用 ASR 链路）
     │   └── jobs.py           # GET /api/v1/jobs/{job_id}、GET /api/v1/jobs/{job_id}/transcript
     ├── services/
     │   ├── ai_client.py      # AIClient 协议 + build_ai_client（按 AI_PROVIDER 装配）
@@ -44,6 +48,7 @@ backend/
     │   ├── oss_service.py    # 私有桶上传、短期签名 URL、删除；密钥只从 settings 取
     │   ├── asr_service.py    # 百炼北京 Paraformer REST：提交 / 查询 / 结果映射
     │   ├── asr_pipeline.py   # 后台任务：OSS → 提交 ASR → 轮询 → 转写 → 清理临时对象
+    │   ├── video_service.py  # FFmpeg 参数数组提取音轨、ffprobe 时长、临时文件清理
     │   ├── job_repository.py # SQLite job 持久化与状态迁移
     │   ├── llm_common.py     # 两个 AI 客户端共用的 JSON 解析
     │   ├── note_service.py   # 编排：生成 → 校验 → 落库；持久化读写
@@ -97,6 +102,16 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 `requirements.lock` 用于比赛提交和全新安装；`requirements.txt` 只作为依赖升级时的范围参考。激活虚拟环境后使用 `python -m pip` / `python -m uvicorn`，不依赖全局命令是否在 PATH。`python -m uvicorn` 不依赖 Scripts 目录是否在 PATH 中，Windows 上更稳。没有密钥也能启动：`/api/v1/health` 返回 `degraded`，生成 / 转写接口返回 503 与补齐指引。
 
+**视频入口额外依赖系统 FFmpeg（含 ffprobe）**，不会由 pip 安装：
+
+```bash
+sudo apt-get install -y ffmpeg   # Debian / Ubuntu
+brew install ffmpeg              # macOS
+ffmpeg -version && ffprobe -version
+```
+
+路径规则（代码与文档一致）：默认 `FFMPEG_PATH=ffmpeg` 从 PATH 查找；绝对路径必须是真实可执行文件，ffprobe 取同目录（Windows 下 `ffmpeg.exe` → `ffprobe.exe`）；含目录分隔符的相对路径相对于工作目录，纯命令名才走 PATH。FFmpeg / ffprobe 任一缺失时 `POST /api/v1/asr/video` 分别返回 503 `ffmpeg_not_available` / `ffprobe_not_available`；ffprobe 无法取得有效时长时返回 422 `video_probe_failed`。音频入口完全不依赖这两个工具。
+
 ### 局域网 / 手机访问
 
 1. 后端用 `--host 0.0.0.0` 启动（上面的命令已经是），手机才能连到电脑的 8000 端口。
@@ -133,7 +148,7 @@ DEEPSEEK_API_KEY=sk-...
 | `DEEPSEEK_BASE_URL` | 否 | 默认 `https://api.deepseek.com`（官方 OpenAI 兼容端点前缀） |
 | `QWEN_MODEL` | 否 | 默认 `qwen-plus`，可用 `qwen-max` / `qwen-turbo` 等 |
 | `DEEPSEEK_MODEL` | 否 | 默认 `deepseek-flash`，可填 `deepseek-v4-pro`；留空回落默认值。`deepseek-chat` / `deepseek-reasoner` 已于 2026-07-24 下线 |
-| `DATABASE_URL` | 否 | 默认 `sqlite:///./data/knote.db` |
+| `DATABASE_URL` | 否 | 默认 `sqlite:///./data/apocnote.db` |
 | `CORS_ORIGINS` | 否 | 默认允许 `http://localhost:5173`、`http://127.0.0.1:5173` |
 | `QWEN_TIMEOUT_SECONDS` / `QWEN_MAX_TOKENS` / `QWEN_TEMPERATURE` | 否 | Qwen 调用参数 |
 | `DEEPSEEK_TIMEOUT_SECONDS` / `DEEPSEEK_MAX_TOKENS` / `DEEPSEEK_TEMPERATURE` | 否 | DeepSeek 调用参数（默认 120s / 8000 / 0.3） |
@@ -154,8 +169,12 @@ DEEPSEEK_API_KEY=sk-...
 | `PARAFORMER_LANGUAGE_HINTS` | 否 | 默认 `zh,en`；仅 `paraformer-v2` 发送该参数 |
 | `PARAFORMER_DIARIZATION_ENABLED` | 否 | 默认 `true`，区分教师 / 学生发言（单声道有效） |
 | `PARAFORMER_SPEAKER_COUNT` | 否 | 可选 2–100，留空自动判断 |
+| `FFMPEG_PATH` | 否 | FFmpeg 可执行文件路径，默认 `ffmpeg`（从 PATH 查找）；绝对路径取同目录 ffprobe，含分隔符的相对路径相对于工作目录 |
+| `VIDEO_MAX_FILE_MB` | 否 | 视频上传上限，默认 1024MB，范围 1–4096 |
+| `VIDEO_MAX_DURATION_SECONDS` | 否 | 视频时长上限，默认 14400 秒（4 小时），范围 60–43200 |
+| `VIDEO_FFMPEG_TIMEOUT_SECONDS` | 否 | 单次 FFmpeg 提取超时，默认 600 秒，范围 30–3600 |
 
-未配置 OSS 时，`POST /api/v1/asr` 返回 **503 `oss_not_configured`**；未配置北京百炼 Key / Workspace ID 时返回 **503 `paraformer_not_configured`**——不会写本地假文件、不会伪造上传成功、也不会把另一地域或另一家的 Key 拿来顶替。音频格式 / 体积 / 时长在服务端重新校验，超限明确返回 413 / 415 / 422。
+未配置 OSS 时，`POST /api/v1/asr` 返回 **503 `oss_not_configured`**；未配置北京百炼 Key / Workspace ID 时返回 **503 `paraformer_not_configured`**——不会写本地假文件、不会伪造上传成功、也不会把另一地域或另一家的 Key 拿来顶替。音频格式 / 体积 / 时长在服务端重新校验，超限明确返回 413 / 415 / 422。视频入口同样要求 OSS / Paraformer 已配置，并额外要求系统 FFmpeg 与 ffprobe；只接受 MP4 / MOV / M4V / WEBM，默认 ≤1GB / 4 小时，且**只提取第一条音轨**。
 
 未配置当前提供商的密钥时：`/health` 返回 `status=degraded`、`ai.configured=false`；
 `POST /notes/generate` 返回 **503 `qwen_not_configured` / `deepseek_not_configured`**，明确提示缺哪个变量，
@@ -222,11 +241,12 @@ VITE_API_BASE=http://localhost:8000/api/v1
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/v1/health` | 服务 / SQLite / AI / OSS / ASR 配置状态；只回密钥指纹，不回密钥 |
-| POST | `/api/v1/notes/generate` | 同步生成笔记，请求体 = `GenerateNoteRequest`，响应 = `ClassNote`，响应头 `X-KNote-Job-Id`；可带 `jobId` 推进任务阶段 |
+| GET | `/api/v1/health` | 服务 / SQLite / AI / OSS / ASR 配置状态；只回密钥指纹，不回密钥、数据库路径或签名 URL |
+| POST | `/api/v1/notes/generate` | 同步生成笔记，请求体 = `GenerateNoteRequest`，响应 = `ClassNote`，响应头 `X-ApocNote-Job-Id`；可带 `jobId` 推进任务阶段 |
 | GET | `/api/v1/notes/{note_id}` | 从 SQLite 读取笔记 |
 | PATCH | `/api/v1/notes/{note_id}` | 保存用户编辑（只覆盖提交字段）；可带 `classQuestions` 与 `jobId`，后者把任务标记为 `completed` |
 | POST | `/api/v1/asr` | multipart `file` + `meta` + `hint`；校验后写私有 OSS、创建持久化任务、后台提交 Paraformer，快速返回 `{ jobId, status: "uploaded", message }` |
+| POST | `/api/v1/asr/video` | multipart 同上；MP4 / MOV / M4V / WEBM 先由 ffprobe 核实时长、FFmpeg 提取音轨为 16kHz 单声道 WAV，再复用 `/asr` 的 OSS / Paraformer / 笔记链路 |
 | GET | `/api/v1/jobs/{job_id}` | 持久化任务状态（阶段、进度、错误、`noteId`），前端每 2–3 秒轮询 |
 | GET | `/api/v1/jobs/{job_id}/transcript` | 仅 ASR 成功后返回 `TranscribeResult`；未完成 409，失败按错误信封返回 |
 | GET | `/api/v1/notes?limit=20` | 联调辅助：最近笔记摘要，不含正文 |
@@ -238,6 +258,18 @@ VITE_API_BASE=http://localhost:8000/api/v1
 3. 轮询百炼北京异步任务（默认 5 秒一次，总超时 1800 秒），校验 `task_status` 与 `subtasks[].subtask_status`，下载 `transcription_url` 的 JSON，按 `sentences[].begin_time/end_time`（毫秒 → 秒）与 `speaker_id` 映射成前端 `TranscribeResult`；不编造时间戳，也不丢弃合法分段。
 4. 转写成功后后台删除 OSS 临时对象（删除失败只记日志，不把成功转写改成失败）；任务进入 `transcribing` 完成态，前端取转写后调用 `POST /notes/generate`（带 `jobId`）→ `extracting_questions`，前端抽题后 `PATCH /notes/{id}`（带 `classQuestions` + `jobId`）→ `completed`。
 5. 服务重启时读取 `jobs` 表：已完成任务可继续查询；处于中间态且无法续跑的任务标记 `failed` 并写明原因，绝不把未完成任务显示成成功。任务状态全部落 SQLite，不使用 Redis / Celery。
+
+### 视频任务链（MVP）
+
+1. `POST /api/v1/asr/video` 先检查 OSS / 北京百炼 / FFmpeg / ffprobe 是否可用；不可用分别返回 503，不会降级成假任务。
+2. 服务端按扩展名 + MIME + `meta` 声明大小 / 时长校验（MP4 / MOV / M4V / WEBM；默认 ≤1GB / ≤4h），把视频流式写入服务器临时目录（不写 OSS），再用 ffprobe 复核实际时长。**只有取得有限且大于 0 的时长才放行**：ffprobe 缺失 / 启动失败 / 超时 / 非零退出 / 空输出 / `NaN` / `Infinity` / 非数字都会明确失败（503 `ffprobe_not_available` 或 422 `video_probe_failed`），并在任何失败 / 超限 / 请求取消路径删除临时视频，绝不把探测失败当成 0 秒放行。
+3. 后台任务把状态置为 `extracting_audio`，以参数数组调用 FFmpeg（不使用 `shell=True`）：
+   `ffmpeg -hide_banner -loglevel error -nostdin -y -i <video> -map 0:a:0 -vn -ac 1 -ar 16000 -c:a pcm_s16le <temp.wav>`。
+   无音轨 / 损坏 / 超时 / 无输出都会把任务明确置为 `failed`，错误码 `video_extract_failed`，不会伪造转写。
+4. 提取成功后把 WAV 交给现有 `run_asr_job`，后续 OSS 上传、Paraformer 转写、笔记生成、课堂题目回写与音频任务完全一致；任务 `kind=video_note`。
+5. 无论成功、失败、超时、取消还是异常，临时视频与临时 WAV 都会在 `finally` 中删除；原始视频不长期保存在 OSS。FFmpeg 提取按进程内信号量串行，避免多个大视频同时抢占 CPU / 磁盘。
+6. FFmpeg 使用 asyncio 子进程执行；请求取消时先 `terminate`，5 秒内未退出再 `kill`，等待进程真正结束后才清理临时文件。POSIX 下临时目录 0700、临时文件 0600；Windows 跳过 chmod，使用系统临时目录的默认 ACL。
+7. 若部署在反向代理（Nginx / Caddy 等）之后，代理层也必须设置请求体大小上限（至少不大于 `VIDEO_MAX_FILE_MB`），否则超大请求可能在到达 FastAPI 前就占满代理 / 临时磁盘。本项目不提供公网部署方案。
 
 ### 生成请求示例
 
@@ -283,13 +315,20 @@ curl -s -X POST http://localhost:8000/api/v1/notes/generate \
 | `note_quality_rejected` | 502 | JSON 合法但质量不达标（章节过少、信息密度不足或简洁版过长） |
 | `note_not_found` | 404 | 笔记不存在 |
 | `invalid_note_payload` | 422 | 存储内容损坏，或编辑后的笔记不满足契约 |
+| `unsupported_video_format` | 415 | 视频入口收到非 MP4 / MOV / M4V / WEBM，或 MIME 明显不是视频 |
+| `video_file_too_large` | 413 | 声明大小或实际写入超过 `VIDEO_MAX_FILE_MB` |
+| `video_too_long` | 422 | 声明时长或 ffprobe 实测时长超过 `VIDEO_MAX_DURATION_SECONDS` |
+| `ffmpeg_not_available` | 503 | 部署环境没有 FFmpeg；音频入口不受影响 |
+| `ffprobe_not_available` | 503 | 部署环境没有 ffprobe，无法核实视频时长；音频入口不受影响 |
+| `video_probe_failed` | 422 | ffprobe 超时 / 非零退出 / 空输出 / NaN / Infinity / 非正数，无法取得有效时长 |
+| `video_extract_failed` | 502 | 视频无音轨、损坏、FFmpeg 超时、取消或未产出有效 WAV |
 
 上游错误（鉴权 / 余额 / 限流 / 超时 / 网络）**不做静默重试**；只有「输出形状或质量不合格」才会把错误原文退回模型重试一次
 （`QWEN_REPAIR_RETRIES` / `DEEPSEEK_REPAIR_RETRIES`）。任何失败都不会写库、不会返回示例笔记。
 
 ### 出站代理与 NO_PROXY
 
-Windows 上设过 `NO_PROXY=[::1]`（或本地代理工具写出的同类值）时，不同 httpx 版本对带方括号 IPv6 的处理并不一致。KNote 不把系统代理环境的解析权交给第三方库：
+Windows 上设过 `NO_PROXY=[::1]`（或本地代理工具写出的同类值）时，不同 httpx 版本对带方括号 IPv6 的处理并不一致。ApocNote 不把系统代理环境的解析权交给第三方库：
 
 现在的做法（`services/proxy_env.py` + `qwen_service.py`）：
 
@@ -299,7 +338,7 @@ Windows 上设过 `NO_PROXY=[::1]`（或本地代理工具写出的同类值）�
 - 公网目标该走代理时仍然走代理——本实现只接管代理判断，没有关掉用户的代理，也没有改任何系统级环境变量。
 - 代理值本身写坏了（端口不是数字、`http://[::1` 括号没闭合、SOCKS 没装 `socksio`）时，归类为 `qwen_proxy_error`（502），
   错误信息明确写「这与 DASHSCOPE_API_KEY 无关」，原始异常留在 `__cause__`；不会伪装成鉴权失败或上游失败，也不会静默忽略代理。
-- 测试只锁定 KNote 自己的行为（`[::1]` 不导致客户端构造失败、公网目标该走代理仍走、回环地址始终直连），不把任何 httpx 特定版本的异常行为当作契约；升级 httpx 不应导致代理测试失败。
+- 测试只锁定 ApocNote 自己的行为（`[::1]` 不导致客户端构造失败、公网目标该走代理仍走、回环地址始终直连），不把任何 httpx 特定版本的异常行为当作契约；升级 httpx 不应导致代理测试失败。
 - 排查时看 `/api/v1/health` 的 `qwen.baseUrl` 与日志里的「当前出站方式：直连 / 经代理 127.0.0.1:7890（不含账号口令）」。
 
 ## 5. 笔记质量约束
@@ -324,15 +363,15 @@ Windows 上设过 `NO_PROXY=[::1]`（或本地代理工具写出的同类值）�
 
 `jobs` 表（第四阶段）：`job_id`(PK) / `status` / `current_stage` / `progress` / `stage_percent` / `original_filename` / `file_size` / `file_type` /
 `oss_object_key` / `asr_task_id` / `transcript` / `note_id` / `error_code` / `error_message` / `created_at` / `updated_at`。
-状态限定为 `uploaded / uploading_to_oss / submitting_asr / transcribing / generating_note / extracting_questions / completed / failed`，
-每次迁移都落库；转写全文只在成功后写入，原音频不落本地磁盘。建表复用 `database.py` 的既有初始化流程。
+状态限定为 `uploaded / extracting_audio / uploading_to_oss / submitting_asr / transcribing / generating_note / extracting_questions / completed / failed`，
+每次迁移都落库；转写全文只在成功后写入，原音频不落本地磁盘。视频任务的原始视频只写服务器临时目录，提取完成后立即删除，不进入 `jobs` 表也不进 OSS。建表复用 `database.py` 的既有初始化流程。
 
 数据库文件（`*.db`、`backend/data/`）已在 `.gitignore` 中，不会进 Git。
 
 ## 7. 测试
 
 ```bash
-cd backend && python -m pytest        # 223 passed
+cd backend && python -m pytest        # 280 collected / 277 passed / 3 skipped（3 项为本机无 FFmpeg 的真实提取用例）
 ```
 
 - `app/tests/conftest.py` 里有一段**手写的中文课堂转录**（动量守恒定律，15 个分段）与结构完整的模型输出替身；
@@ -357,6 +396,12 @@ cd backend && python -m pytest        # 223 passed
 - `test_phase4_asr.py`（25 个）：OSS 未配置 / 上传失败 / 签名 URL、Paraformer 提交请求形状（专属域名、Bearer、`X-DashScope-Async`、`timestamp_alignment_enabled`、`language_hints` 仅 v2）、
   查询状态 `PENDING/RUNNING/SUCCEEDED/FAILED`、`subtask_status` 失败、超时 / 限流 / 畸形响应、毫秒→秒与 `speaker_id` 映射、任务状态迁移与落库、重启恢复、
   `/asr` 格式 / 体积 / 时长 / 空文件校验、`/jobs/{id}/transcript` 未完成 409、`PATCH` 回写 `classQuestions` 完成链路、错误信封与密钥 / 签名 URL 防泄露；
+- `test_video.py`（53 collected / 50 passed / 3 skipped）：视频扩展名 / MIME / kind / 声明大小 / 声明时长校验，`video_content_type` 回退；真实 FFmpeg 提取（本机缺失自动 skip）验证单声道 16kHz 16-bit WAV，且能覆盖 0600 占位文件，无音轨视频明确失败；
+  ffprobe 缺失 / 启动失败 / 超时 / 非零退出 / 空输出 / NaN / Infinity / 0 / 非数字全部失败关闭，Windows `ffmpeg.exe` → `ffprobe.exe` 路径推导；FFmpeg 缺失 / 超时 / 非零退出 / 无输出分别映射为 `ffmpeg_not_available` / `video_extract_failed`，错误信息不含 stderr；
+  `POST /asr/video` 成功时 OSS 只收到 WAV、任务进入 `generating_note` 且可读回真实转写；探测失败不创建任务、不上传 OSS、临时视频清理；
+  非法格式 415、声明 / 实际超限 413、ffprobe 实测时长超限 422、空文件 422、OSS / Paraformer 未配置 503；提取失败与超时后任务 `failed` 且临时视频 / WAV 全部清理；
+  通用异常不泄露 `/tmp` 或 Windows 路径；取消时先终止 FFmpeg 子进程并等待退出，任务标记 `job_cancelled`；重启后 `extracting_audio` 任务明确 `failed`；
+- `test_security.py`（4 个）：全局未处理异常只返回固定中文（不含异常类型 / 原文 / 路径 / 密钥），ASR 流水线与笔记生成的兜底异常同样脱敏，`GET /health` 不返回数据库绝对路径；
 - 生产代码 `qwen_service.py` / `deepseek_service.py` 里都没有任何 Mock 分支，`create_app()` 不传 transport 就走真实网络；OSS / ASR 同理，测试通过注入替身而不是改生产分支；
 - 真实密钥下的验证请用：
 
@@ -377,7 +422,7 @@ python scripts/live_check.py
 
 - 脚本不生成、不猜测、不从别处搜索密钥；打印的密钥信息只有 `sha256:` 前 12 位指纹；
 - 与正式接口同一套配置（`get_settings()`）与同一套服务逻辑（`build_ai_client()` / `create_app`，不注入测试 transport）；
-- 笔记链路只写隔离库 `backend/data/live_check.db`，跑完（含失败中途退出）默认删除，绝不读写正式的 `data/knote.db`；
+- 笔记链路只写隔离库 `backend/data/live_check.db`，跑完（含失败中途退出）默认删除，绝不读写正式的 `data/apocnote.db`；
 - `--skip-note-flow` 只发一次最小请求（省额度），`--keep-db` 保留隔离库便于排查；
 - 没有真实 key 时，可用 `scripts/fake_bailian.py` 本地桩验证「生产代码路径能跑通」（Qwen / DeepSeek 两个端点都提供），
   但脚本会打印 `[warn] 请求地址指向本机`：**这只代表链路通，不代表真实模型可用，不能当作真实调用成功**。
@@ -408,6 +453,7 @@ python scripts/live_check_phase4.py --audio 课堂.mp3  # 额外跑真实 Parafo
 - 响应体、日志、`/health` 都不出现密钥原文，只给 `sha256:` 前 12 位指纹便于确认「读到了哪把 key」；
 - OSS Bucket 私有读：音频只通过短期签名 GET URL 交给 Paraformer，签名 URL 不落日志、不返回前端；转写成功后删除临时对象，删除失败只记日志；
 - 上传文件用随机安全 object key，不信任客户端文件名；服务端重新校验扩展名 / MIME / 体积 / 时长；原音频不写本地磁盘、不进 Git；转写只保存任务所需的文本与时间戳；
+- 视频文件使用随机临时文件名，路径不出现在响应里；FFmpeg 以参数数组调用（不使用 `shell=True`），失败只记录截断后的 stderr，返回给前端的是固定可操作提示；原始视频不进 OSS、不长期落盘，成功 / 失败 / 超时都会删除；
 - CORS 只放行配置里的来源，默认开发地址 5173；本阶段没有鉴权，所以生产部署前必须加反代 / Token 校验；
 - 转录内容只进入模型请求，不落盘到日志（日志只记 token 数、章节数、字数）；
 - 代理配置**只读不写**：后端不修改任何系统级环境变量、不替用户关闭代理，`describe_proxy()` 输出前会剥掉代理里的 `user:pass@`。
@@ -418,4 +464,4 @@ python scripts/live_check_phase4.py --audio 课堂.mp3  # 额外跑真实 Parafo
 2. SSE 任务推送、任务取消接口、Redis / Celery 队列化（当前是 SQLite 持久化 + BackgroundTasks，单机足够）；
 3. OSS 生命周期规则自动清理更长时间的历史对象、直传预签名 `PUT`（当前是后端中转上传）；
 4. `VITE_API_TOKEN` 鉴权、账号体系、生产部署的密钥托管（KMS / Secrets Manager）、配额与限流、结构化日志脱敏；
-5. 视频音轨抽取（FFmpeg）与 Bilibili 解析——本阶段明确不做，真实模式会拒绝视频文件。
+5. 视频画面理解 / OCR / PPT 识别、Bilibili 等视频网站解析——本阶段明确不做；当前 MVP 只提取音轨，音频质量与时长仍受 Paraformer 2GB / 12 小时限制（视频入口更早限制为 1GB / 4 小时）。

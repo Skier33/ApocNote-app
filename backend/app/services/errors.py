@@ -17,7 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-logger = logging.getLogger("knote.error")
+logger = logging.getLogger("apocnote.error")
 
 
 class APIError(Exception):
@@ -229,6 +229,53 @@ class AudioTooLargeError(APIError):
     code = "audio_file_too_large"
 
 
+# ------------------------------------------------------------- 视频转音频
+
+
+class UnsupportedVideoError(APIError):
+    status_code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
+    code = "unsupported_video_format"
+
+
+class VideoTooLargeError(APIError):
+    status_code = status.HTTP_413_CONTENT_TOO_LARGE
+    code = "video_file_too_large"
+
+
+class VideoTooLongError(APIError):
+    status_code = 422
+    code = "video_too_long"
+
+
+class FFmpegNotAvailableError(APIError):
+    """部署环境没有安装 FFmpeg：视频入口明确不可用，音频入口不受影响。"""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "ffmpeg_not_available"
+
+
+class FFprobeNotAvailableError(APIError):
+    """部署环境没有安装 ffprobe：无法服务端核实时长，不允许放行视频任务。"""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "ffprobe_not_available"
+
+
+class VideoProbeError(APIError):
+    """ffprobe 无法取得有效时长（损坏 / 超时 / 空输出 / NaN 等）。
+
+    不能把探测失败当成 0 秒放行，否则客户端声明的时长就成了唯一安全边界。
+    """
+
+    status_code = 422
+    code = "video_probe_failed"
+
+
+class VideoExtractError(APIError):
+    status_code = status.HTTP_502_BAD_GATEWAY
+    code = "video_extract_failed"
+
+
 class JobNotFoundError(APIError):
     status_code = status.HTTP_404_NOT_FOUND
     code = "job_not_found"
@@ -294,9 +341,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("未处理异常 %s %s", request.method, request.url.path)
+        # 异常原文可能包含服务器路径、命令行、上游响应等内部信息，只进服务端日志。
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content=_envelope(request, "internal_error", f"服务内部错误：{type(exc).__name__}: {exc}"),
+            content=_envelope(request, "internal_error", "服务内部错误，请稍后重试。"),
         )
 
 

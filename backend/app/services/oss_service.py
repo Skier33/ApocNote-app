@@ -23,9 +23,9 @@ from .errors import OSSNotConfiguredError
 if TYPE_CHECKING:  # pragma: no cover
     from oss2 import Bucket
 
-logger = logging.getLogger("knote.oss")
+logger = logging.getLogger("apocnote.oss")
 
-AUDIO_KEY_PREFIX = "knote/asr"
+AUDIO_KEY_PREFIX = "apocnote/asr"
 
 # 阿里云 OSS 地域域名：oss-<region>[-internal].aliyuncs.com，
 # Bucket 三级域名则是 <bucket>.oss-<region>[-internal].aliyuncs.com。
@@ -55,7 +55,7 @@ def normalize_oss_endpoint(endpoint: str, bucket_name: str) -> str:
 
     oss2.Bucket(auth, endpoint, bucket) 会自己在 endpoint 前拼接 bucket 名：
     - 标准地域域名 https://oss-cn-beijing.aliyuncs.com 保持原样；
-    - https://knote-2026.oss-cn-beijing.aliyuncs.com 且 OSS_BUCKET=knote-2026
+    - https://apocnote-2026.oss-cn-beijing.aliyuncs.com 且 OSS_BUCKET=apocnote-2026
       归一化为 https://oss-cn-beijing.aliyuncs.com；
     - 前缀与 OSS_BUCKET 不一致时抛 ValueError，绝不静默忽略；
     - 自定义域名 / 非 aliyuncs.com 域名原样返回，交给调用方按现有 CNAME 逻辑处理。
@@ -104,7 +104,7 @@ def oss_endpoint_region(endpoint: str) -> Optional[str]:
 
     支持标准地域域名与 Bucket 三级域名：
     - https://oss-cn-beijing.aliyuncs.com -> cn-beijing
-    - https://knote-2026.oss-cn-beijing.aliyuncs.com -> cn-beijing
+    - https://apocnote-2026.oss-cn-beijing.aliyuncs.com -> cn-beijing
     - http://bucket.oss-cn-shanghai-internal.aliyuncs.com -> cn-shanghai
 
     自定义域名 / CNAME（无法从域名判断地域）返回 None，调用方不应据此报错。
